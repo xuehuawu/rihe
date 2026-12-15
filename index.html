@@ -1,0 +1,867 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#FAF6F2" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1C1917" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="日和">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="icon-192.png">
+<title>日和</title>
+<style>
+:root{
+  color-scheme:light dark;
+  --bg:#FAF6F2;--card:#FFFFFF;--ink:#3A3532;--mute:#8E857E;--line:#EFE7E0;
+  --peach:#F2A88B;--peach-s:#FDEAE2;--peach-t:#C46F52;
+  --lav:#B4ABE6;--lav-s:#EEEBFB;--lav-t:#7268B8;
+  --sage:#93C3A0;--sage-s:#E4F1E7;--sage-t:#4C8A5E;
+  --sky:#93C1E6;--sky-s:#E4F0FA;--sky-t:#4D84B3;
+  --butter:#F1CF7E;--butter-s:#FBF2DA;--butter-t:#A07A22;
+  --shadow:0 1px 2px rgba(80,60,40,.04),0 6px 20px rgba(80,60,40,.06);
+  --r:22px;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#1C1917;--card:#272220;--ink:#F2ECE7;--mute:#A89F98;--line:#3A332F;
+    --peach-s:#45302A;--peach-t:#F5BBA4;--lav-s:#2F2B45;--lav-t:#C9C2F2;
+    --sage-s:#253629;--sage-t:#A8D4B4;--sky-s:#21313F;--sky-t:#A9CDED;
+    --butter-s:#3B3222;--butter-t:#F1D58F;
+    --shadow:0 1px 2px rgba(0,0,0,.25);
+  }
+  .wx:not(.none){filter:brightness(.9) saturate(.9)}
+}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC","HarmonyOS Sans SC","MiSans","Noto Sans SC","Microsoft YaHei",sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+#app{max-width:520px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 100px)}
+button,input,textarea{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--peach);outline-offset:2px}
+svg{display:block}
+
+.hd{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:6px 4px 16px}
+.brand{font-size:13px;color:var(--mute);display:flex;gap:6px;align-items:center}
+h1{font-size:30px;line-height:1.1;margin:4px 0 0;font-weight:700;letter-spacing:.01em}
+h1 .wkd{font-size:18px;font-weight:400;color:var(--mute);margin-left:4px}
+.pill{display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 14px;border-radius:999px;background:var(--card);box-shadow:var(--shadow);font-size:14px;white-space:nowrap;flex:none;max-width:48%;overflow:hidden;text-overflow:ellipsis}
+.link{font-size:13px;color:var(--peach-t);text-decoration:underline;text-underline-offset:3px}
+.card{background:var(--card);border-radius:var(--r);padding:18px;box-shadow:var(--shadow);margin-bottom:14px}
+.card h2{font-size:17px;margin:0 0 4px;font-weight:650;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.sub{color:var(--mute);font-size:13px;margin:0}
+.row{margin-top:16px}
+.lbl{font-size:13px;color:var(--mute);margin-bottom:8px;display:flex;justify-content:space-between;align-items:baseline}
+
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 14px;border-radius:999px;background:var(--bg);font-size:14px;border:1.5px solid transparent;cursor:pointer}
+.chip.on{background:var(--peach-s);border-color:var(--peach)}
+.chip.sm{min-height:32px;padding:0 12px;font-size:13px;font-weight:400;color:var(--mute)}
+.chip.warn{color:#C0574A}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:0 20px;border-radius:999px;background:var(--peach);color:#fff;font-weight:600;font-size:15px}
+
+/* 周条 */
+.week{display:grid;grid-template-columns:28px repeat(7,minmax(0,1fr)) 28px;align-items:center;gap:2px;margin-bottom:14px}
+.week .nav{height:44px;display:grid;place-items:center;color:var(--mute)}
+.wd{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 0 7px;border-radius:16px;font-size:12px;color:var(--mute)}
+.wd b{font-size:17px;color:var(--ink);font-weight:600;line-height:1.2}
+.wd i{width:7px;height:7px;border-radius:50%}
+.wd.on{background:var(--card);box-shadow:var(--shadow)}
+.wd.today b{color:var(--peach-t)}
+
+/* 天气卡 */
+.wx{position:relative;overflow:hidden;border-radius:26px;padding:18px 20px;margin-bottom:14px;color:#3A3532;background:var(--wbg)}
+.wx>*:not(.art){position:relative}
+.wx.sun{--wbg:linear-gradient(145deg,#FFE9D4,#FBCDBB)}
+.wx.cloud{--wbg:linear-gradient(145deg,#F0EDF9,#DAD5EF)}
+.wx.rain{--wbg:linear-gradient(145deg,#E6F1FA,#C9DDF1)}
+.wx.snow{--wbg:linear-gradient(145deg,#F4F8FC,#DCE6F3)}
+.wx.fog{--wbg:linear-gradient(145deg,#F3EFEB,#DFD8D1)}
+.wx.none{--wbg:var(--card);color:var(--ink);box-shadow:var(--shadow)}
+.art{position:absolute;right:-8px;top:-6px;width:170px;height:128px;pointer-events:none}
+.wxtop{display:flex;justify-content:space-between;align-items:center;font-size:15px;font-weight:600}
+.ib{width:40px;height:40px;display:grid;place-items:center;border-radius:50%;margin:-8px -10px -8px 0;color:inherit;opacity:.7}
+.ib.spin svg{animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.wxmain{display:flex;align-items:flex-end;gap:14px;margin:6px 0 10px}
+.big{font-size:64px;font-weight:300;line-height:.95;letter-spacing:-2px}
+.wxside{font-size:14px;line-height:1.5;padding-bottom:4px;opacity:.85}
+.wxmeta{display:flex;flex-wrap:wrap;gap:6px}
+.wxmeta span{font-size:13px;padding:3px 10px;border-radius:999px;background:rgba(255,255,255,.55)}
+.wxfoot{font-size:12.5px;opacity:.7;margin-top:10px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.wxfoot button{text-decoration:underline;text-underline-offset:3px;font-size:12.5px}
+.wxmsg{margin:8px 0 12px;font-size:14.5px;color:var(--mute)}
+.mform{margin-top:14px;padding:14px;border-radius:18px;background:rgba(255,255,255,.7);display:grid;gap:12px;color:#3A3532}
+.wx.none .mform{background:var(--bg);color:var(--ink)}
+.mform .chip{background:rgba(255,255,255,.9)}
+.wx.none .mform .chip{background:var(--card)}
+.mform .chip.on{background:var(--peach-s)}
+.m2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.m2 label{display:grid;gap:4px;font-size:13px;opacity:.8}
+.m2 input{height:44px;border-radius:12px;border:1.5px solid var(--line);background:#fff;color:#3A3532;padding:0 12px;font-size:16px;width:100%}
+
+/* 状态输入 */
+.sleepv{font-size:20px;font-weight:600;color:var(--ink)}
+.sleepv em{font-style:normal;font-size:14px;font-weight:400;color:var(--mute)}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:32px;background:transparent;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:8px;border-radius:8px;background:linear-gradient(to right,var(--peach) var(--p),var(--line) var(--p))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;border-radius:50%;background:#fff;border:3px solid var(--peach);margin-top:-9px;box-shadow:0 1px 4px rgba(0,0,0,.15)}
+input[type=range]::-moz-range-track{height:8px;border-radius:8px;background:var(--line)}
+input[type=range]::-moz-range-progress{height:8px;border-radius:8px;background:var(--peach)}
+input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:#fff;border:3px solid var(--peach)}
+input[type=range].unset::-webkit-slider-runnable-track{background:var(--line)}
+input[type=range].unset::-webkit-slider-thumb{border-color:#CFC6BE}
+.q{margin-top:8px}
+.q .chip{flex:1;justify-content:center;padding:0 6px;min-width:0}
+.moods{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px}
+.mood{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 0 6px;border-radius:16px;font-size:12.5px;color:var(--mute)}
+.mood svg{transition:transform .2s,opacity .2s;opacity:.5}
+.mood.on{background:var(--bg);color:var(--ink);font-weight:600}
+.mood.on svg{opacity:1;transform:scale(1.1)}
+textarea{width:100%;border:0;border-radius:14px;background:var(--bg);padding:12px 14px;font-size:16px;resize:none;line-height:1.5}
+textarea::placeholder{color:var(--mute)}
+.card .link{display:inline-block;margin-top:12px}
+
+/* 推荐 */
+.say{margin:22px 4px 14px;display:grid;gap:4px}
+.say b{font-size:19px;font-weight:600;line-height:1.45}
+.say span{font-size:13px;color:var(--mute)}
+.band{display:flex;align-items:baseline;gap:10px;margin:10px 0 14px;flex-wrap:wrap}
+.band b{font-size:28px;font-weight:700;line-height:1.1}
+.band span{font-size:14px;color:var(--mute)}
+.items{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px;margin-bottom:14px}
+.it{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 4px 10px;background:var(--bg);border-radius:18px;font-size:12.5px;text-align:center;line-height:1.3}
+.it svg{width:46px;height:46px}
+ul.tips{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+ul.tips li{position:relative;padding-left:16px;font-size:14.5px;line-height:1.55}
+ul.tips li::before{content:"";position:absolute;left:2px;top:.62em;width:6px;height:6px;border-radius:50%;background:var(--peach)}
+.adj{font-size:12.5px;color:var(--mute);margin:-6px 0 12px}
+.act{display:flex;gap:12px;padding:14px 0;border-top:1px solid var(--line)}
+.acts{margin-top:8px}
+.act:first-child{border-top:0}
+.cat{flex:none;width:44px;height:44px;border-radius:14px;display:grid;place-items:center;font-size:13px;font-weight:600}
+.act h3{font-size:15.5px;margin:0 0 2px;font-weight:600;line-height:1.4}
+.act p{margin:0;font-size:13.5px;color:var(--mute)}
+.why{display:flex;flex-wrap:wrap;gap:6px;margin-top:7px}
+.why span{font-size:12px;padding:2px 9px;border-radius:999px;background:var(--bg);color:var(--mute)}
+
+/* 日历 */
+.mnav{display:flex;align-items:center;gap:4px}
+.mnav button{width:40px;height:40px;display:grid;place-items:center;border-radius:50%;background:var(--card);box-shadow:var(--shadow);color:var(--mute)}
+.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.dow{text-align:center;font-size:12px;color:var(--mute);padding:2px 0 6px}
+.cell{border-radius:14px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0 5px;min-height:66px;font-size:15px}
+.cell .n{line-height:1.3}
+.cell .nd{width:18px;height:18px;display:grid;place-items:center}
+.cell .nd::after{content:"";width:5px;height:5px;border-radius:50%;background:var(--line)}
+.cell .nd.e::after{background:transparent}
+.cell .t{font-size:12px;color:var(--mute);line-height:1.2}
+.cell.has{background:var(--bg)}
+.cell.today .n{color:var(--peach-t);font-weight:700}
+.cell.sel{box-shadow:inset 0 0 0 2px var(--peach)}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0 16px}
+.stats div{background:var(--bg);border-radius:16px;padding:12px;display:grid;gap:2px}
+.stats b{font-size:22px;font-weight:650;line-height:1.2}
+.stats span{font-size:12px;color:var(--mute)}
+.stats small{font-size:12px;font-weight:400;color:var(--mute)}
+.mrow{display:grid;grid-template-columns:22px 2.6em minmax(0,1fr) 2.8em;align-items:center;gap:8px;margin:8px 0;font-size:14px}
+.bar{height:10px;border-radius:10px;background:var(--bg);overflow:hidden}
+.bar i{display:block;height:100%;border-radius:10px}
+.mrow em{font-style:normal;color:var(--mute);font-size:13px;text-align:right}
+.sbars{position:relative;display:flex;align-items:flex-end;gap:2px;height:100px;margin-top:22px}
+.sbars i{flex:1;border-radius:4px 4px 2px 2px;min-height:3px}
+.sbars .ref{position:absolute;left:0;right:0;border-top:1.5px dashed var(--mute);opacity:.45}
+.sbars .ref span{position:absolute;right:0;top:-19px;font-size:12px;color:var(--mute)}
+.sx{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-top:6px}
+.empty{padding:6px 0 2px;color:var(--mute);font-size:14.5px}
+
+/* 设置 */
+.search{display:flex;gap:8px;margin:12px 0 4px}
+.search input{flex:1;height:44px;border-radius:14px;border:0;background:var(--bg);padding:0 14px;font-size:16px}
+.res{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;text-align:left;padding:12px 2px;border-bottom:1px solid var(--line)}
+.res span{font-size:13px;color:var(--mute);text-align:right}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border-radius:16px;background:var(--bg);margin-top:12px}
+.seg button{height:40px;border-radius:12px;font-size:15px;color:var(--mute)}
+.seg button.on{background:var(--card);color:var(--ink);font-weight:600;box-shadow:var(--shadow)}
+.card .chips{margin-top:12px}
+.card ul.tips{margin-top:10px}
+.foot{text-align:center;font-size:12px;color:var(--mute);margin:20px 0 0}
+.foot a{color:inherit}
+
+/* 底部导航 */
+nav.tabs{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 12px);display:flex;gap:4px;width:max-content;white-space:nowrap;padding:6px;border-radius:999px;background:var(--card);background:color-mix(in srgb,var(--card) 88%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 4px 24px rgba(80,60,40,.14);z-index:10}
+nav.tabs button{display:flex;align-items:center;gap:6px;height:46px;padding:0 18px;border-radius:999px;font-size:14px;color:var(--mute)}
+nav.tabs button.on{background:var(--peach-s);color:var(--ink);font-weight:600}
+#toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 84px);transform:translate(-50%,10px);background:var(--ink);color:var(--bg);font-size:14px;padding:10px 16px;border-radius:999px;opacity:0;pointer-events:none;transition:opacity .25s,transform .25s;z-index:20;max-width:88vw;text-align:center}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div id="app"><p class="empty">正在加载…</p></div>
+<nav class="tabs" aria-label="主导航">
+  <button data-tab="day" class="on"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"/></svg>今日</button>
+  <button data-tab="cal"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>日历</button>
+  <button data-tab="set"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h9M18 7h2M4 17h3M12 17h8"/><circle cx="15.5" cy="7" r="2.3"/><circle cx="9.5" cy="17" r="2.3"/></svg>设置</button>
+</nav>
+<div id="toast" role="status" aria-live="polite"></div>
+<script>
+{
+/* ---------- 存储 ---------- */
+const K = { rec:'hiyori.records', set:'hiyori.settings', wx:'hiyori.weather' };
+const LS = {
+  get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d }catch(e){ return d } },
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)) }catch(e){ toast('存储空间不可用，记录可能无法保存') } }
+};
+let records = LS.get(K.rec, {});
+let settings = Object.assign({ city:null, sens:0 }, LS.get(K.set, {}));
+let wx = Object.assign({ key:'', fetchedAt:0, days:{}, current:null }, LS.get(K.wx, {}));
+let wxBusy = false, wxErr = '', cityResults = [], noteT = 0, wipeArm = 0;
+
+/* ---------- 日期 ---------- */
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parse = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m-1, d) };
+const addDays = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); return ymd(d) };
+const todayStr = () => ymd(new Date());
+const WD = ['日','一','二','三','四','五','六'];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmtH = v => (v % 1 ? v.toFixed(1) : v) + ' 小时';
+
+const state = { tab:'day', date:todayStr(), month:todayStr().slice(0,7), shuffle:0, manual:null, mk:null, mwind:null, today:todayStr() };
+
+/* ---------- 常量 ---------- */
+const MOODS = [
+  { id:'happy', n:'开心', c:'#F3CF73', e:.9 },
+  { id:'calm',  n:'平静', c:'#9FCDAB', e:.72 },
+  { id:'meh',   n:'一般', c:'#AFCBE6', e:.55 },
+  { id:'down',  n:'低落', c:'#B9B0E6', e:.35 },
+  { id:'anx',   n:'焦虑', c:'#F3B29A', e:.5 },
+  { id:'tired', n:'疲惫', c:'#D4C8BD', e:.25 },
+];
+const moodOf = id => MOODS.find(m => m.id === id);
+const PLANS = [
+  { id:'work', n:'上班/上学' }, { id:'rest', n:'休息日' }, { id:'date', n:'约会/聚会' },
+  { id:'trip', n:'出远门' }, { id:'sport', n:'想运动' },
+];
+const QL = ['很差','较差','一般','不错','很好'];
+const defPlan = d => { const w = parse(d).getDay(); return w === 0 || w === 6 ? 'rest' : 'work' };
+const SENS = { '-1':-3, '0':0, '1':2 };
+
+const WCODE = {0:'晴',1:'晴间多云',2:'多云',3:'阴',45:'雾',48:'雾凇',51:'毛毛雨',53:'毛毛雨',55:'毛毛雨',56:'冻毛毛雨',57:'冻毛毛雨',61:'小雨',63:'中雨',65:'大雨',66:'冻雨',67:'冻雨',71:'小雪',73:'中雪',75:'大雪',77:'雪粒',80:'阵雨',81:'阵雨',82:'强阵雨',85:'阵雪',86:'阵雪',95:'雷阵雨',96:'雷阵雨',99:'雷阵雨'};
+const wkind = c => c == null ? 'cloud' : c <= 1 ? 'sun' : c <= 3 ? 'cloud' : c <= 48 ? 'fog' : ((c >= 71 && c <= 77) || c === 85 || c === 86) ? 'snow' : 'rain';
+
+/* ---------- 图标 ---------- */
+const sv = (p, s = 20) => `<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+const ICON = {
+  pin: sv('<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.4"/>', 16),
+  left: sv('<path d="M15 6l-6 6 6 6"/>'),
+  right: sv('<path d="M9 6l6 6-6 6"/>'),
+  refresh: sv('<path d="M20 12a8 8 0 1 1-2.4-5.7L20 8.5"/><path d="M20 3.5v5h-5"/>', 18),
+  shuffle: sv('<path d="M3 7h3c5 0 6 10 11 10h3M3 17h3c2 0 3-1.5 4-3.5M14 9.5C15 8 16 7 18 7h2M17 4l3 3-3 3M17 14l3 3-3 3"/>', 15),
+};
+const L = 'M17 8 10 11c-3 8-4 17-5 26l5 1 3-16v19h22V22l3 16 5-1c-1-9-2-18-5-26l-7-3c-2 3.5-12 3.5-14 0Z';
+const G = {
+  tee: '<path d="M17 8 10 11 4 18l5 5 4-3v21h22V20l4 3 5-5-6-7-7-3c-2 3.5-12 3.5-14 0Z"/>',
+  long: `<path d="${L}"/>`,
+  sweater: `<path d="${L}"/><path fill="none" d="M13 36h22M6 32l5 1M42 32l-5 1M19 10c2 2.6 8 2.6 10 0"/>`,
+  jacket: `<path d="${L}"/><path fill="none" d="M24 11.5V41M17 8l3 7M31 8l-3 7"/>`,
+  coat: '<path d="M17 7 10 10c-3 8-4 17-5 26l5 1 3-15v22h22V22l3 15 5-1c-1-9-2-18-5-26l-7-3-7 9Z"/><path fill="none" d="M24 16v28"/><circle cx="21" cy="24" r="1.3" fill="#4A423D"/><circle cx="21" cy="31" r="1.3" fill="#4A423D"/>',
+  down: '<path d="M16 8c-5 1-8 3-9 8-1 6-2 14-2 21h6l2-14v20h22V23l2 14h6c0-7-1-15-2-21-1-5-4-7-9-8-3 3-13 3-16 0Z"/><path fill="none" d="M13 19h22M13 27h22M13 35h22M24 12v31"/>',
+  shorts: '<path d="M11 10h26l3 22H27l-3-12-3 12H8Z"/><path fill="none" d="M11 15h26"/>',
+  pants: '<path d="M13 5h22l3 39h-9l-5-28-5 28h-9Z"/><path fill="none" d="M13 10h22"/>',
+  sneaker: '<path d="M5 34c0-6 2-12 5-12 4 0 6 4 10 4 6 0 13 3 18 5 4 1 6 3 6 6v2H5Z"/><path fill="none" d="M5 35h39M15 26l2-2M19 27.5l2-2"/>',
+  boot: '<path d="M13 6h13v20c5 1 12 3 15 6 2 2 2 4 2 6v2H13Z"/><path fill="none" d="M13 36h30M13 12h13"/>',
+  sandal: '<path d="M4 35h40v4H4Z"/><path fill="none" d="M12 35c1-7 5-10 9-10s7 4 8 10M31 35c1-4 4-7 8-7"/>',
+  umbrella: '<path d="M5 24C5 14 13 7 24 7s19 7 19 17c-3-3-7-3-9 0-3-3-7-3-10 0-3-3-7-3-10 0-2-3-6-3-9 0Z"/><path fill="none" d="M24 24v14c0 4-6 4-6 0"/>',
+  scarf: '<path d="M9 12c9 5 21 5 30 0v7c-9 5-21 5-30 0Z"/><path d="M27 22l2 18h7l-3-19Z"/>',
+  beanie: '<path d="M9 33c0-12 7-20 15-20s15 8 15 20Z"/><path d="M7 32h34v7H7Z"/><circle cx="24" cy="10" r="4"/>',
+  hat: '<path d="M14 28c0-9 4-15 10-15s10 6 10 15Z"/><path d="M4 30c6-4 34-4 40 0-6 4-34 4-40 0Z"/>',
+  glasses: '<circle cx="14" cy="25" r="8"/><circle cx="34" cy="25" r="8"/><path fill="none" d="M22 24c1-2 3-2 4 0M6 23l-3-4M42 23l3-4"/>',
+};
+const garment = (g, col) => `<svg viewBox="0 0 48 48" aria-hidden="true"><g fill="${col}" stroke="#4A423D" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">${G[g]}</g></svg>`;
+
+function face(id, s = 40){
+  const m = moodOf(id); if(!m) return '';
+  const dot = (x) => `<circle cx="${x}" cy="17" r="1.9" fill="#3A3532" stroke="none"/>`;
+  const eyes = id === 'happy' ? '<path d="M12.5 18q2.5-3 5 0M22.5 18q2.5-3 5 0"/>'
+    : id === 'tired' ? '<path d="M12.5 17.5q2.5 2 5 0M22.5 17.5q2.5 2 5 0"/>' : dot(15) + dot(25);
+  const mouth = { happy:'<path d="M13.5 23Q20 31 26.5 23"/>', calm:'<path d="M15 24Q20 27.5 25 24"/>', meh:'<path d="M15 25.5H25"/>',
+    down:'<path d="M15 27.5Q20 22.5 25 27.5"/>', anx:'<path d="M13.5 26q2.2-2.5 4.4 0t4.4 0t4.4 0"/>', tired:'<circle cx="20" cy="26" r="2"/>' }[id];
+  const cheek = (id === 'happy' || id === 'calm') ? '<circle cx="10.5" cy="23" r="2.6" fill="#F28C8C" opacity=".35"/><circle cx="29.5" cy="23" r="2.6" fill="#F28C8C" opacity=".35"/>' : '';
+  return `<svg viewBox="0 0 40 40" width="${s}" height="${s}" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="${m.c}"/>${cheek}<g fill="none" stroke="#3A3532" stroke-width="2" stroke-linecap="round">${eyes}${mouth}</g></svg>`;
+}
+
+function art(k){
+  const cloud = (o = .75) => `<g fill="#fff" opacity="${o}"><circle cx="86" cy="62" r="18"/><circle cx="108" cy="50" r="24"/><circle cx="132" cy="64" r="15"/><rect x="70" y="60" width="78" height="20" rx="10"/></g>`;
+  const m = {
+    sun: '<circle cx="122" cy="34" r="56" fill="#FFDDB0" opacity=".6"/><circle cx="122" cy="34" r="32" fill="#FFC587" opacity=".85"/>',
+    cloud: '<circle cx="134" cy="30" r="26" fill="#fff" opacity=".35"/>' + cloud(),
+    rain: cloud(.85) + '<g stroke="#86AFD8" stroke-width="3" stroke-linecap="round"><path d="M88 90l-4 10M106 93l-4 10M124 90l-4 10"/></g>',
+    snow: cloud(.9) + '<g fill="#9FBCE0"><circle cx="88" cy="96" r="3"/><circle cx="106" cy="101" r="3"/><circle cx="124" cy="95" r="3"/></g>',
+    fog: '<g stroke="#fff" stroke-width="6" stroke-linecap="round" opacity=".75"><path d="M70 50h70M58 66h82M76 82h60"/></g>',
+  };
+  return `<svg class="art" viewBox="0 0 160 120" aria-hidden="true">${m[k] || ''}</svg>`;
+}
+
+/* ---------- 记录 ---------- */
+function upd(d, patch){
+  const r = Object.assign({}, records[d], patch);
+  for(const k in r) if(r[k] == null || r[k] === '') delete r[k];
+  if(wx.days[d] && !r.manualW) r.w = wx.days[d];
+  if(!Object.keys(r).some(k => k !== 'w' && k !== 't')) delete records[d];
+  else { r.t = Date.now(); records[d] = r }
+  LS.set(K.rec, records);
+}
+
+function getW(d){
+  const r = records[d];
+  if(r && r.manualW){
+    const m = r.manualW;
+    return { tmax:m.hi, tmin:m.lo, fmax:m.hi, fmin:m.lo, code:{sun:0,cloud:2,rain:61,snow:71}[m.k] ?? 2,
+      pp: m.k === 'rain' ? 80 : m.k === 'snow' ? 70 : 0, ps: m.k === 'rain' ? 5 : 0, wind: m.wind ? 35 : 10, uv: m.k === 'sun' ? 5 : 2, manual:true };
+  }
+  return wx.days[d] || (r && r.w) || null;
+}
+
+/* ---------- 天气 ---------- */
+async function fetchWeather(force){
+  const c = settings.city; if(!c || wxBusy) return;
+  const key = `${(+c.lat).toFixed(2)},${(+c.lon).toFixed(2)}`;
+  if(wx.key !== key) wx = { key, fetchedAt:0, days:{}, current:null };
+  if(!force && Date.now() - wx.fetchedAt < 2 * 3600e3) return;
+  wxBusy = true; wxErr = ''; setSpin(true);
+  const daily = 'weather_code,temperature_2m_max,temperature_2m_min,apparent_temperature_max,apparent_temperature_min,precipitation_probability_max,precipitation_sum,wind_speed_10m_max,uv_index_max';
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${c.lat}&longitude=${c.lon}&timezone=auto&past_days=31&forecast_days=16&daily=${daily}&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m`;
+  try{
+    const res = await fetch(url);
+    if(!res.ok) throw new Error(res.status);
+    const j = await res.json(), D = j.daily, n = v => v == null ? null : Math.round(v * 10) / 10;
+    D.time.forEach((t, i) => {
+      if(D.temperature_2m_max[i] == null) return;
+      wx.days[t] = { tmax:n(D.temperature_2m_max[i]), tmin:n(D.temperature_2m_min[i]), fmax:n(D.apparent_temperature_max[i]), fmin:n(D.apparent_temperature_min[i]),
+        code:D.weather_code[i], pp:D.precipitation_probability_max[i], ps:n(D.precipitation_sum[i]), wind:n(D.wind_speed_10m_max[i]), uv:n(D.uv_index_max[i]) };
+    });
+    const C = j.current;
+    wx.current = C ? { t:C.temperature_2m, f:C.apparent_temperature, code:C.weather_code, wind:C.wind_speed_10m, date:(C.time || '').slice(0,10) } : null;
+    wx.fetchedAt = Date.now();
+    const old = addDays(todayStr(), -400);
+    for(const k in wx.days) if(k < old) delete wx.days[k];
+    for(const k in records) if(wx.days[k] && !records[k].manualW) records[k].w = wx.days[k];
+    LS.set(K.wx, wx); LS.set(K.rec, records);
+  }catch(e){
+    wxErr = navigator.onLine === false ? '现在没有网络，可以先手动填写温度。' : '天气获取失败，稍后点右上角重试，或手动填写。';
+  }
+  wxBusy = false;
+  if(state.tab !== 'set') render(); else setSpin(false);
+}
+function setSpin(on){ const b = document.querySelector('[data-act=refresh].ib'); if(b) b.classList.toggle('spin', on) }
+
+/* ---------- 推荐引擎 ---------- */
+const feel = w => { const hi = w.fmax ?? w.tmax, lo = w.fmin ?? w.tmin; return lo + .6 * (hi - lo) };
+function sleepScore(r){
+  if(r.sleepH == null) return null;
+  const h = r.sleepH, hs = h >= 7.5 ? 1 : h >= 6.5 ? .78 : h >= 5.5 ? .52 : h >= 4.5 ? .3 : .15;
+  return .6 * hs + .4 * (r.sleepQ ? r.sleepQ / 5 : hs);
+}
+function energy(r){
+  const s = sleepScore(r), m = r.mood ? moodOf(r.mood).e : null;
+  if(s == null && m == null) return .6;
+  if(s == null) return m; if(m == null) return s;
+  return .55 * s + .45 * m;
+}
+function outdoorScore(w, rain){
+  if(!w) return .5;
+  const k = wkind(w.code), T = feel(w);
+  if(rain || k === 'snow') return 0;
+  let s = 1;
+  if(k === 'fog') s -= .4; if(k === 'cloud') s -= .1;
+  if(T < 3 || T > 34) s -= .6; else if(T < 9 || T > 30) s -= .3;
+  if((w.wind ?? 0) >= 35) s -= .3;
+  return Math.max(0, s);
+}
+function makeCtx(d){
+  const r = records[d] || {}, w = getW(d), t = todayStr();
+  const k = w ? wkind(w.code) : null;
+  const rain = !!w && (k === 'rain' || (w.pp ?? 0) >= 55 || (w.ps ?? 0) >= 3);
+  return {
+    d, r, w, hasW:!!w, k, rain, snow:k === 'snow',
+    T: w ? feel(w) : 18, out: outdoorScore(w, rain),
+    mood:r.mood || null, plan:r.plan || defPlan(d), E:energy(r),
+    poorSleep: r.sleepH != null && (r.sleepH < 6 || (r.sleepQ != null && r.sleepQ <= 2)),
+    goodSleep: r.sleepH != null && r.sleepH >= 7 && (r.sleepQ == null || r.sleepQ >= 4),
+    future: d > t, past: d < t, isToday: d === t,
+  };
+}
+
+const BANDS = [
+  { min:30, n:'炎热', s:'清凉为主，注意防晒', top:'tee', topN:'短袖 / 背心', bot:'shorts', botN:'短裤 / 薄裙', shoe:'sandal', shoeN:'凉鞋' },
+  { min:26, n:'热', s:'轻薄透气就好', top:'tee', topN:'短袖 T 恤', bot:'shorts', botN:'短裤 / 薄长裤', shoe:'sneaker', shoeN:'透气单鞋' },
+  { min:22, n:'温暖', s:'单穿正合适', top:'tee', topN:'短袖或薄长袖', bot:'pants', botN:'长裤 / 半裙', shoe:'sneaker', shoeN:'帆布鞋' },
+  { min:18, n:'舒适', s:'一件长袖刚刚好', top:'long', topN:'长袖衬衫 / 薄卫衣', bot:'pants', botN:'长裤', shoe:'sneaker', shoeN:'运动鞋 / 单鞋' },
+  { min:14, n:'微凉', s:'长袖加一件薄外套', top:'long', topN:'长袖 T 恤 / 衬衫', outer:'jacket', outerN:'薄外套 / 开衫', bot:'pants', botN:'长裤', shoe:'sneaker', shoeN:'运动鞋' },
+  { min:10, n:'凉', s:'需要稍厚一点的外套', top:'sweater', topN:'毛衣 / 卫衣', outer:'jacket', outerN:'风衣 / 夹克', bot:'pants', botN:'长裤', shoe:'sneaker', shoeN:'运动鞋 / 短靴' },
+  { min:5, n:'冷', s:'大衣和围巾出场', top:'sweater', topN:'毛衣 + 打底', outer:'coat', outerN:'呢大衣 / 厚外套', bot:'pants', botN:'厚长裤', shoe:'boot', shoeN:'短靴', acc:['scarf'] },
+  { min:0, n:'很冷', s:'羽绒服的季节', top:'sweater', topN:'保暖内衣 + 毛衣', outer:'down', outerN:'羽绒服', bot:'pants', botN:'加绒长裤', shoe:'boot', shoeN:'保暖靴', acc:['scarf'] },
+  { min:-99, n:'严寒', s:'全副武装再出门', top:'sweater', topN:'保暖内衣 + 厚毛衣', outer:'down', outerN:'长款羽绒服', bot:'pants', botN:'加绒裤 + 秋裤', shoe:'boot', shoeN:'防滑雪地靴', acc:['scarf','beanie'] },
+];
+const PAL = { happy:['#F6CB6A','#8EC0E6'], calm:['#A9D2B5','#E8DCCB'], meh:['#B7CBE3','#DDD5CB'], down:['#F6B48E','#F5DC92'],
+  anx:['#AFCBE8','#E7DDCF'], tired:['#EEC4C4','#CFE3D2'], none:['#F2C4AE','#C9D2EA'] };
+const BOT = '#9AA8C0', SHOE = '#F3EEE8', ACC = '#C6B5E3';
+const COLOR_TIP = {
+  happy:'状态好，试试明亮的颜色，比如柠檬黄、天蓝。', calm:'燕麦、米白、浅绿这类柔和色很衬今天。',
+  meh:'浅蓝或灰色就很好，不用在搭配上费心。', down:'穿点暖色——杏色、橘粉或奶黄，会悄悄提亮心情。',
+  anx:'选你最舒服、最熟悉的那一套，少做一个决定。', tired:'宽松柔软的面料优先，颜色挑温柔的粉或浅绿。',
+};
+const PLAN_TIP = { work:'通勤场合，简洁得体就好。', date:'可以稍微精致一点，用一件饰品或亮色点缀。',
+  trip:'出远门选好走的鞋，叠穿应对温度变化。', sport:'运动选速干面料，带件外套运动后披上。', rest:'休息日，舒服最重要。' };
+
+function outfit(c){
+  const w = c.w, adjS = SENS[settings.sens] || 0, adjL = c.poorSleep ? -1 : 0;
+  const T = c.T + adjS + adjL;
+  const b = BANDS.find(x => T >= x.min);
+  const pal = PAL[c.mood] || PAL.none;
+  const range = (w.tmax ?? 0) - (w.tmin ?? 0), uv = w.uv ?? 0;
+  const items = [], tips = [];
+  items.push({ g:b.top, n:b.topN, col:pal[0] });
+  if(b.outer) items.push({ g:b.outer, n:b.outerN, col:pal[1] });
+  else if(range >= 8 && T < 28) items.push({ g:'jacket', n:'备一件薄外套', col:pal[1] });
+  items.push({ g:b.bot, n:b.botN, col:BOT });
+  let shoe = b.shoe, shoeN = b.shoeN;
+  if(c.plan === 'sport' && T > 0){ shoe = 'sneaker'; shoeN = '运动鞋' }
+  if(c.rain && shoe === 'sneaker') shoeN = '防水 / 深色鞋';
+  if(c.rain && shoe === 'sandal') shoeN = '防水凉鞋';
+  if(c.snow){ shoe = 'boot'; shoeN = '防滑靴' }
+  items.push({ g:shoe, n:shoeN, col:SHOE });
+  for(const a of (b.acc || [])) items.push({ g:a, n:a === 'scarf' ? '围巾' : '帽子 / 手套', col:ACC });
+  if(c.rain || c.snow) items.push({ g:'umbrella', n:'雨伞', col:pal[0] });
+  if(uv >= 6 && !c.rain && !c.snow){
+    items.push({ g:'hat', n:'遮阳帽', col:ACC });
+    if(uv >= 8) items.push({ g:'glasses', n:'墨镜', col:'#A99E95' });
+  }
+  if(range >= 8) tips.push(`早晚温差 ${Math.round(range)}°，洋葱式穿法，外套方便穿脱。`);
+  if(c.rain) tips.push(w.pp != null && !w.manual ? `降水概率 ${w.pp}%，记得带伞，避开浅色帆布鞋。` : '有雨，记得带伞，避开浅色帆布鞋。');
+  else if((w.pp ?? 0) >= 30) tips.push(`降水概率 ${w.pp}%，包里放把折叠伞以防万一。`);
+  if(c.snow) tips.push('下雪路滑，鞋底选防滑的，走路慢一点。');
+  if((w.wind ?? 0) >= 30) tips.push('风比较大，外套选防风的，长发可以扎起来。');
+  if(uv >= 6 && !c.rain && !c.snow) tips.push(`紫外线指数 ${Math.round(uv)}，出门前 15 分钟涂好防晒。`);
+  if(c.poorSleep) tips.push(T < 22 ? '没睡好时身体更怕冷，比平时多穿一点。' : '没睡好，就穿最舒服的那套，鞋子选好走的。');
+  if(PLAN_TIP[c.plan]) tips.push(PLAN_TIP[c.plan]);
+  const out = tips.slice(0, 4);
+  out.push(COLOR_TIP[c.mood] || '颜色随心，柔和的浅色系怎么搭都不出错。');
+  const adj = [];
+  if(adjS) adj.push(settings.sens < 0 ? `怕冷（−${-adjS}°）` : `怕热（+${adjS}°）`);
+  if(adjL) adj.push('没睡好（−1°）');
+  return { T, b, items, tips:out, adj };
+}
+
+const ACTS = [
+  { t:'晒着太阳散步 30 分钟', d:'白天的光照能帮助稳定情绪和生物钟，挑一条有树的路慢慢走。', c:'户外', o:1, e:[0,1], m:['down','anx','meh','calm'] },
+  { t:'骑车或快走去远一点的地方', d:'换个街区逛逛，让身体真正动起来。', c:'运动', o:1, e:[.6,1], m:['happy','calm'], p:['rest','sport'] },
+  { t:'找个公园坐坐，喝杯咖啡', d:'带本书或约上朋友，在户外待一会儿。', c:'社交', o:1, e:[.35,1], m:['happy','calm'], p:['rest','date'] },
+  { t:'慢跑 3–5 公里', d:'中等强度的跑步很能释放压力，跑完记得拉伸。', c:'运动', o:1, e:[.62,1], m:['happy','anx','calm'], p:['sport'] },
+  { t:'带上相机城市漫步', d:'给自己出个小题目，比如今天只拍黄色的东西。', c:'创作', o:1, e:[.45,1], m:['calm','happy','meh'], p:['rest','trip'] },
+  { t:'傍晚去看一场日落', d:'查一下日落时间，提前十分钟到。', c:'户外', o:1, e:[0,1], m:['down','calm','anx'] },
+  { t:'睡个 20 分钟的午觉', d:'控制在 20–30 分钟内，醒来不会更困。', c:'休息', o:0, e:[0,.5], m:['tired'], x:c => c.poorSleep ? [1.6,'没睡够'] : 0 },
+  { t:'今晚提早一小时上床', d:'睡前一小时放下手机，把灯调暗一点。', c:'休息', o:0, e:[0,.55], m:['tired','anx'], x:c => c.poorSleep ? [2,'没睡够'] : c.E < .45 ? [.8,'需要恢复'] : -.5 },
+  { t:'跟着视频做 15 分钟拉伸', d:'肩颈和髋部放松一下，久坐的身体会感谢你。', c:'运动', o:0, e:[.2,.8], m:['anx','tired','meh'] },
+  { t:'去健身房练一练', d:'天气不好也能动起来，45 分钟就够。', c:'运动', o:2, e:[.65,1], m:['happy','anx'], p:['sport'], x:c => c.out < .4 ? [.8,'不宜户外'] : 0 },
+  { t:'先做最难的那件事', d:'精力最好的两小时，只留给最重要的任务。', c:'专注', o:0, e:[.65,1], m:['happy','calm'], p:['work'] },
+  { t:'用番茄钟清掉小任务', d:'25 分钟一轮，把回消息、填表这类小事打包处理。', c:'专注', o:0, e:[.3,.72], m:['meh','anx','tired'], p:['work'] },
+  { t:'写下担心的事和一个小行动', d:'把脑子里的事写到纸上，每件只配一个最小的下一步。', c:'关照', o:0, e:[0,1], m:['anx','down'] },
+  { t:'给想念的人打个电话', d:'不用聊什么特别的，听听熟悉的声音就好。', c:'社交', o:0, e:[0,1], m:['down','meh','happy'] },
+  { t:'约朋友吃顿好吃的', d:'人和食物都是很好的充电方式。', c:'社交', o:2, e:[.45,1], m:['happy','down','meh'], p:['rest','date'] },
+  { t:'读几十页书', d:'泡杯茶，找个靠窗的位置。', c:'放松', o:0, e:[.15,.85], m:['calm','meh','down'], x:c => c.rain ? [.8,'下雨天'] : 0 },
+  { t:'煮一锅热乎乎的汤', d:'冷天里，厨房的热气本身就很治愈。', c:'关照', o:0, e:[.3,1], m:['down','tired','calm'], x:c => c.T < 12 ? [1.2,'天冷'] : -.6 },
+  { t:'整理一个小角落', d:'书桌或一个抽屉就好，15 分钟就能看到成果。', c:'关照', o:0, e:[.35,.85], m:['anx','meh'] },
+  { t:'学一节新课程', d:'看一节课或跟一个教程，给大脑一点新鲜感。', c:'专注', o:0, e:[.6,1], m:['happy','calm'] },
+  { t:'睡前泡个热水澡或泡脚', d:'体温先升后降，会更容易入睡。', c:'休息', o:0, e:[0,1], m:['tired','anx','down'], x:c => c.poorSleep ? [1,'帮助入睡'] : c.T < 12 ? [.8,'天冷'] : 0 },
+  { t:'完整听一张专辑', d:'不切歌、不刷手机，只是听。', c:'放松', o:0, e:[0,.8], m:['calm','down','meh'], x:c => c.rain ? [.7,'下雨天'] : 0 },
+  { t:'看一部轻松的电影', d:'选一部看过也喜欢的，不用费脑子。', c:'放松', o:0, e:[0,.65], m:['down','tired','meh'], p:['rest'], x:c => c.rain ? [.6,'下雨天'] : 0 },
+  { t:'做 10 分钟呼吸练习', d:'吸气 4 秒、停 4 秒、呼气 6 秒，重复几轮。', c:'关照', o:0, e:[0,1], m:['anx','tired','down'] },
+  { t:'画画、写手账或随便写点什么', d:'不追求好看，只是把今天留下来。', c:'创作', o:0, e:[.2,.9], m:['calm','happy','down'], x:c => c.rain ? [.6,'下雨天'] : 0 },
+  { t:'逛逛书店或看个展', d:'不怕天气的出门好去处。', c:'外出', o:2, e:[.45,1], m:['happy','calm','meh'], p:['rest','date','trip'], x:c => c.rain ? [.6,'雨天也能去'] : 0 },
+  { t:'去游泳', d:'热天里最舒服的运动。', c:'运动', o:2, e:[.6,1], m:['happy','calm','anx'], p:['sport'], x:c => c.T >= 26 ? [1.5,'天气热'] : -2 },
+  { t:'傍晚凉快时出去走走', d:'白天太热，等太阳下山再出门。', c:'户外', o:2, e:[.2,1], m:['calm','down','meh','anx'], x:c => c.T >= 30 ? [1.8,'白天太热'] : -9 },
+  { t:'列出明天最重要的 3 件事', d:'睡前花 5 分钟，明天醒来就知道从哪开始。', c:'专注', o:0, e:[0,1], m:['anx','meh'], p:['work'] },
+  { t:'早点出门，留足通勤时间', d:'雨雪天路上慢，提前 15 分钟更从容。', c:'出行', o:0, e:[0,1], m:[], p:['work'], x:c => (c.rain || c.snow) && c.plan === 'work' ? [2.5,'雨雪天'] : -9 },
+  { t:'出门看看雪景', d:'穿暖和点，拍几张照片，堆个小雪人。', c:'户外', o:2, e:[.4,1], m:['happy','calm','down'], x:c => c.snow ? [2.5,'下雪了'] : -9 },
+  { t:'在窗边听雨发会儿呆', d:'允许自己什么也不做十分钟。', c:'放松', o:0, e:[0,1], m:['calm','tired','down','anx'], x:c => c.rain ? [1.3,'下雨天'] : -9 },
+];
+const CAT = { '户外':'sage', '外出':'sage', '运动':'peach', '关照':'peach', '专注':'sky', '出行':'sky', '休息':'lav', '放松':'lav', '社交':'butter', '创作':'butter' };
+
+function rnd(seed){ let h = 2166136261; for(let i = 0; i < seed.length; i++){ h ^= seed.charCodeAt(i); h = Math.imul(h, 16777619) } return ((h >>> 0) % 1000) / 1000 }
+
+function pickActs(c){
+  const wl = c.hasW ? `${WCODE[c.w.code] || ''} ${Math.round(c.T)}°`.trim() : '';
+  const pl = (PLANS.find(p => p.id === c.plan) || {}).n;
+  const arr = [];
+  ACTS.forEach((a, i) => {
+    let s = 1; const why = [];
+    if(a.o === 1){ if(c.out < .35) return; s += c.out * 1.6; if(c.out >= .7 && wl) why.push(wl) }
+    const [lo, hi] = a.e;
+    if(c.E < lo) s -= (lo - c.E) * 6;
+    if(c.E > hi) s -= (c.E - hi) * 3;
+    if(c.mood && a.m.includes(c.mood)){ s += 1.6; why.push('心情' + moodOf(c.mood).n) }
+    if(a.p && a.p.includes(c.plan)){ s += 1.1; why.push(pl) }
+    if(a.x){ const xr = a.x(c); if(Array.isArray(xr)){ s += xr[0]; if(xr[0] > 0) why.push(xr[1]) } else s += xr }
+    if(c.E < .45 && hi <= .6) why.push('精力偏低');
+    if(c.E >= .72 && lo >= .6) why.push('精力充沛');
+    s += rnd(c.d + '|' + state.shuffle + '|' + i) * 1.3;
+    arr.push({ a, s, why:[...new Set(why)].slice(0, 3) });
+  });
+  arr.sort((x, y) => y.s - x.s);
+  const out = [], used = {};
+  for(const x of arr){ if(out.length >= 4) break; if(used[x.a.c]) continue; used[x.a.c] = 1; out.push(x) }
+  for(const x of arr){ if(out.length >= 4) break; if(!out.includes(x)) out.push(x) }
+  return out;
+}
+
+function sayLine(c, o){
+  let s;
+  if(c.future) s = c.rain ? '那天可能有雨，出门计划记得备好伞。' : c.out >= .7 ? '那天天气不错，适合安排点户外活动。' : '提前看看这天的天气，把衣服准备好。';
+  else if(c.mood === 'down') s = '心情低落的日子，不必勉强高效，照顾好自己就很好。';
+  else if(c.mood === 'anx') s = '先让身体松下来，再一件一件处理事情。';
+  else if(c.E < .45) s = '今天少安排一点，留些时间给休息。';
+  else if(c.E >= .72 && c.out >= .7) s = '状态和天气都不错，出去走走，再专心做点事。';
+  else if(c.E >= .72) s = '状态挺好，适合做点有成就感的事。';
+  else if(c.out >= .7) s = '天气很好，找个空当去晒晒太阳。';
+  else if(c.rain) s = '下雨天，适合慢下来，做点安静的事。';
+  else s = '按自己的节奏来，完成一两件小事就很好。';
+  const f = [];
+  if(o) f.push(`${o.b.n} · ${WCODE[c.w.code] || ''}`);
+  if(c.r.sleepH != null) f.push(c.poorSleep ? `睡了 ${fmtH(c.r.sleepH)}，有点少` : `睡了 ${fmtH(c.r.sleepH)}`);
+  if(c.mood) f.push('心情' + moodOf(c.mood).n);
+  return `<div class="say"><b>${s}</b>${f.length ? `<span>${esc(f.join(' · '))}</span>` : ''}</div>`;
+}
+
+function reminders(c){
+  const t = [];
+  if(c.future) return t;
+  if(c.isToday && !c.mood && c.r.sleepH == null) t.push('记下睡眠和心情，推荐会更贴合你。');
+  if(c.poorSleep) t.push('下午 2 点后少喝咖啡和浓茶，今晚争取 23 点前睡。');
+  else if(c.goodSleep) t.push('睡得不错，上午是脑子最清楚的时候，留给重要的事。');
+  if(c.hasW && c.T >= 30) t.push('多喝水，11–15 点尽量待在阴凉处。');
+  if(c.hasW && c.T < 5) t.push('室内外温差大，进出门及时增减衣物，别着凉。');
+  const m = { down:'完成一件小事就很好，记得好好吃饭。', anx:'觉得紧绷时，把肩膀放下来，慢慢呼气。',
+    happy:'状态不错，适合推进一件一直拖着的事。', tired:'累了就早点收工，休息也是正事。' }[c.mood];
+  if(m) t.push(m);
+  return t.slice(0, 3);
+}
+
+/* ---------- 视图：今日 ---------- */
+function viewDay(){
+  const d = state.date, dt = parse(d), t = todayStr();
+  const rel = d === t ? '今天' : d === addDays(t, -1) ? '昨天' : d === addDays(t, 1) ? '明天' : '';
+  const city = settings.city ? settings.city.name : '设置城市';
+  return `
+  <header class="hd">
+    <div><div class="brand">日和${rel ? ' · ' + rel : ''}${d !== t ? ' · <button class="link" data-act="today">回到今天</button>' : ''}</div>
+    <h1>${dt.getMonth() + 1}月${dt.getDate()}日<span class="wkd">周${WD[dt.getDay()]}</span></h1></div>
+    <button class="pill" data-act="goset">${ICON.pin}${esc(city)}</button>
+  </header>
+  ${weekStrip(d)}
+  ${wxCard(d)}
+  ${statusCard(d)}
+  <div id="recs"></div>`;
+}
+
+function weekStrip(d){
+  const dow = (parse(d).getDay() + 6) % 7, mon = addDays(d, -dow), t = todayStr();
+  let h = `<div class="week"><button class="nav" data-act="wk" data-n="-7" aria-label="上一周">${ICON.left}</button>`;
+  for(let i = 0; i < 7; i++){
+    const s = addDays(mon, i), x = parse(s), m = records[s] && records[s].mood;
+    h += `<button class="wd${s === d ? ' on' : ''}${s === t ? ' today' : ''}" data-act="day" data-d="${s}"><span>${WD[x.getDay()]}</span><b>${x.getDate()}</b><i style="background:${m ? moodOf(m).c : 'transparent'}"></i></button>`;
+  }
+  return h + `<button class="nav" data-act="wk" data-n="7" aria-label="下一周">${ICON.right}</button></div>`;
+}
+
+function wxCard(d){
+  const w = getW(d), t = todayStr();
+  if(!w){
+    let msg;
+    if(!settings.city) msg = '设置城市后会自动获取天气；也可以先手动填写温度。';
+    else if(wxBusy) msg = '正在获取天气…';
+    else if(wxErr) msg = wxErr;
+    else if(d > addDays(t, 15)) msg = '天气预报最远只能看到 16 天后，可以先手动填写。';
+    else msg = '这天没有保存天气数据，可以手动填写。';
+    return `<section class="wx none">
+      <div class="wxtop"><span>天气</span>${settings.city ? `<button class="ib${wxBusy ? ' spin' : ''}" data-act="refresh" aria-label="刷新天气">${ICON.refresh}</button>` : ''}</div>
+      <p class="wxmsg">${esc(msg)}</p>
+      <div class="chips">${!settings.city ? '<button class="btn" data-act="goset">设置城市</button>' : ''}<button class="chip" data-act="manual">手动填写温度</button></div>
+      ${manualForm(d, w)}
+    </section>`;
+  }
+  const k = wkind(w.code), cur = d === t && !w.manual && wx.current && wx.current.date === t ? wx.current : null;
+  const lo = Math.round(w.tmin), hi = Math.round(w.tmax);
+  const main = cur
+    ? `<span class="big">${Math.round(cur.t)}°</span><span class="wxside">现在 · 体感 ${Math.round(cur.f)}°<br>${lo}° ~ ${hi}°</span>`
+    : `<span class="big">${hi}°</span><span class="wxside">最低 ${lo}°<br>白天体感约 ${Math.round(feel(w))}°</span>`;
+  const meta = [];
+  if(w.pp != null && !w.manual) meta.push(`降水 ${w.pp}%`);
+  else if(w.ps) meta.push(`降水 ${w.ps} mm`);
+  if(w.wind != null && !w.manual) meta.push(`风 ${Math.round(w.wind)} km/h`);
+  if(w.uv != null && !w.manual) meta.push(`紫外线 ${Math.round(w.uv)}`);
+  if(w.manual && w.wind >= 30) meta.push('风大');
+  const ut = wx.fetchedAt ? new Date(wx.fetchedAt) : null;
+  const foot = w.manual ? '手动填写' : `${esc(settings.city ? settings.city.name : '')}${ut ? ` · ${pad(ut.getHours())}:${pad(ut.getMinutes())} 更新` : ''}`;
+  return `<section class="wx ${k}">${art(k)}
+    <div class="wxtop"><span>${WCODE[w.code] || ''}</span><button class="ib${wxBusy ? ' spin' : ''}" data-act="refresh" aria-label="刷新天气">${ICON.refresh}</button></div>
+    <div class="wxmain">${main}</div>
+    ${meta.length ? `<div class="wxmeta">${meta.map(x => `<span>${x}</span>`).join('')}</div>` : ''}
+    <div class="wxfoot"><span>${foot}</span>·<button data-act="manual">${w.manual ? '修改' : '手动修改'}</button></div>
+    ${manualForm(d, w)}
+  </section>`;
+}
+
+function manualForm(d, w){
+  if(state.manual !== d) return '';
+  const m = (records[d] && records[d].manualW) || {};
+  const hi = m.hi ?? (w ? Math.round(w.tmax) : ''), lo = m.lo ?? (w ? Math.round(w.tmin) : '');
+  const k = state.mk || m.k || (w ? ({ fog:'cloud' }[wkind(w.code)] || wkind(w.code)) : 'sun');
+  const wind = state.mwind ?? !!m.wind;
+  return `<div class="mform">
+    <div class="m2"><label>最高温 °C<input id="mhi" type="number" value="${hi}" placeholder="如 18"></label><label>最低温 °C<input id="mlo" type="number" value="${lo}" placeholder="如 9"></label></div>
+    <div class="chips">${[['sun','晴'],['cloud','多云'],['rain','雨'],['snow','雪']].map(([v, n]) => `<button class="chip${k === v ? ' on' : ''}" data-act="mk" data-v="${v}">${n}</button>`).join('')}<button class="chip${wind ? ' on' : ''}" data-act="mwind">风大</button></div>
+    <div class="chips"><button class="btn" data-act="msave">保存</button>${m.hi != null ? '<button class="chip" data-act="mclear">恢复自动天气</button>' : ''}<button class="chip" data-act="mcancel">取消</button></div>
+  </div>`;
+}
+
+function statusCard(d){
+  const r = records[d] || {}, t = todayStr(), future = d > t, plan = r.plan || defPlan(d);
+  const sh = r.sleepH, shv = sh ?? 7;
+  let h = `<section class="card"><h2>${future ? '这天的安排' : d === t ? '今天的状态' : '那天的状态'}</h2>`;
+  if(!future){
+    h += `<div class="row"><div class="lbl"><span>前一晚睡了</span><span class="sleepv" id="sleepv">${sh == null ? '<em>拖动记录</em>' : fmtH(sh)}</span></div>
+      <input type="range" id="sleep" min="3" max="12" step="0.5" value="${shv}" style="--p:${(shv - 3) / 9 * 100}%" aria-label="睡眠时长" class="${sh == null ? 'unset' : ''}">
+      <div class="chips q" role="group" aria-label="睡眠质量">${QL.map((n, i) => `<button class="chip${r.sleepQ === i + 1 ? ' on' : ''}" data-act="q" data-v="${i + 1}">${n}</button>`).join('')}</div></div>
+      <div class="row"><div class="lbl"><span>心情</span></div>
+      <div class="moods">${MOODS.map(m => `<button class="mood${r.mood === m.id ? ' on' : ''}" data-act="mood" data-v="${m.id}" aria-pressed="${r.mood === m.id}">${face(m.id, 38)}<span>${m.n}</span></button>`).join('')}</div></div>`;
+  }
+  h += `<div class="row"><div class="lbl"><span>主要安排</span></div><div class="chips">${PLANS.map(p => `<button class="chip${plan === p.id ? ' on' : ''}" data-act="plan" data-v="${p.id}">${p.n}</button>`).join('')}</div></div>
+    <div class="row"><textarea id="note" rows="2" placeholder="${future ? '这天要做什么…' : '写一句今天的小事…'}">${esc(r.note || '')}</textarea></div>`;
+  if(records[d]) h += '<button class="link" data-act="clearday">清除这天的记录</button>';
+  return h + '</section>';
+}
+
+function renderRecs(){
+  const el = document.getElementById('recs'); if(!el) return;
+  const c = makeCtx(state.date), o = c.hasW ? outfit(c) : null;
+  let h = sayLine(c, o);
+  if(o){
+    h += `<section class="card"><h2>穿搭建议<span class="sub">体感约 ${Math.round(o.T)}°</span></h2>
+      <div class="band"><b>${o.b.n}</b><span>${o.b.s}</span></div>
+      ${o.adj.length ? `<p class="adj">已考虑：${o.adj.join('、')}</p>` : ''}
+      <div class="items">${o.items.map(x => `<div class="it">${garment(x.g, x.col)}<span>${x.n}</span></div>`).join('')}</div>
+      <ul class="tips">${o.tips.map(x => `<li>${x}</li>`).join('')}</ul></section>`;
+  } else {
+    h += `<section class="card"><h2>穿搭建议</h2><p class="sub" style="margin-top:6px">有了这天的温度，才能给出穿搭建议。设置城市或手动填写一下吧。</p></section>`;
+  }
+  h += `<section class="card"><h2>适合做的事<button class="chip sm" data-act="shuffle">${ICON.shuffle}换一批</button></h2><div class="acts">
+    ${pickActs(c).map(x => { const k = CAT[x.a.c]; return `<div class="act"><div class="cat" style="background:var(--${k}-s);color:var(--${k}-t)">${x.a.c}</div>
+      <div><h3>${x.a.t}</h3><p>${x.a.d}</p>${x.why.length ? `<div class="why">${x.why.map(s => `<span>${esc(s)}</span>`).join('')}</div>` : ''}</div></div>` }).join('')}
+  </div></section>`;
+  const rm = reminders(c);
+  if(rm.length) h += `<section class="card"><h2>小提醒</h2><ul class="tips">${rm.map(x => `<li>${x}</li>`).join('')}</ul></section>`;
+  el.innerHTML = h;
+}
+
+/* ---------- 视图：日历 ---------- */
+function viewCal(){
+  const [y, m] = state.month.split('-').map(Number);
+  const startDow = (new Date(y, m - 1, 1).getDay() + 6) % 7, days = new Date(y, m, 0).getDate(), t = todayStr();
+  let cells = '一二三四五六日'.split('').map(x => `<div class="dow">${x}</div>`).join('');
+  for(let i = 0; i < startDow; i++) cells += '<div></div>';
+  for(let dd = 1; dd <= days; dd++){
+    const s = `${y}-${pad(m)}-${pad(dd)}`, r = records[s], w = getW(s);
+    const mark = r && r.mood ? face(r.mood, 18) : `<span class="nd${r ? '' : ' e'}"></span>`;
+    cells += `<button class="cell${s === t ? ' today' : ''}${s === state.date ? ' sel' : ''}${r ? ' has' : ''}" data-act="day" data-d="${s}" data-go="1" aria-label="${m}月${dd}日">
+      <span class="n">${dd}</span>${mark}${w ? `<span class="t">${Math.round(w.tmax)}°</span>` : ''}</button>`;
+  }
+  const recs = Object.keys(records).filter(k => k.startsWith(state.month)).map(k => records[k]);
+  const sl = recs.map(r => r.sleepH).filter(v => v != null);
+  const avg = sl.length ? (sl.reduce((a, b) => a + b, 0) / sl.length).toFixed(1) : '–';
+  const mc = {}; recs.forEach(r => { if(r.mood) mc[r.mood] = (mc[r.mood] || 0) + 1 });
+  const top = Object.entries(mc).sort((a, b) => b[1] - a[1])[0];
+  const max = Math.max(1, ...Object.values(mc));
+  let sum;
+  if(!recs.length) sum = '<p class="empty">这个月还没有记录。回到「今日」记下睡眠和心情，这里会慢慢长出你的小结。</p>';
+  else {
+    sum = `<div class="stats"><div><b>${recs.length}</b><span>记录天数</span></div><div><b>${avg}<small> 小时</small></b><span>平均睡眠</span></div><div><b>${top ? moodOf(top[0]).n : '–'}</b><span>最常见的心情</span></div></div>`;
+    sum += MOODS.filter(x => mc[x.id]).map(x => `<div class="mrow">${face(x.id, 22)}<span>${x.n}</span><div class="bar"><i style="width:${mc[x.id] / max * 100}%;background:${x.c}"></i></div><em>${mc[x.id]} 天</em></div>`).join('');
+    if(sl.length){
+      let bars = '';
+      for(let dd = 1; dd <= days; dd++){
+        const r = records[`${y}-${pad(m)}-${pad(dd)}`], v = r && r.sleepH;
+        bars += `<i title="${dd}日 ${v != null ? v + ' 小时' : '未记录'}" style="height:${v != null ? Math.min(100, v / 11 * 100) : 0}%;background:${v != null ? (v >= 7 ? 'var(--peach)' : 'var(--lav)') : 'var(--line)'}"></i>`;
+      }
+      sum += `<div class="lbl" style="margin-top:18px"><span>每晚睡眠 · 够 7 小时为橙色</span></div>
+        <div class="sbars"><div class="ref" style="bottom:${7 / 11 * 100}%"><span>7 小时</span></div>${bars}</div>
+        <div class="sx"><span>1日</span><span>${Math.ceil(days / 2)}日</span><span>${days}日</span></div>`;
+    }
+  }
+  return `<header class="hd"><div><div class="brand">日和 · 日历</div><h1>${y}年${m}月</h1></div>
+    <div class="mnav"><button data-act="mon" data-n="-1" aria-label="上个月">${ICON.left}</button><button data-act="mon" data-n="1" aria-label="下个月">${ICON.right}</button></div></header>
+    <section class="card"><div class="grid">${cells}</div>
+    ${state.month !== t.slice(0, 7) ? '<button class="link" data-act="montoday">回到本月</button>' : ''}</section>
+    <section class="card"><h2>本月小结</h2>${sum}</section>`;
+}
+
+/* ---------- 视图：设置 ---------- */
+function viewSet(){
+  const c = settings.city;
+  return `<header class="hd"><div><div class="brand">日和</div><h1>设置</h1></div></header>
+  <section class="card"><h2>城市</h2>
+    <p class="sub">${c ? '当前：' + esc([c.name, c.admin].filter(Boolean).join('，')) : '用来获取每天的天气'}</p>
+    <form id="cityForm" class="search"><input id="cityQ" type="search" placeholder="城市名，中文或英文都行" autocomplete="off" enterkeyhint="search" aria-label="搜索城市"><button class="btn" type="submit">搜索</button></form>
+    <div id="cityRes"></div>
+    <div class="chips"><button class="chip" data-act="geo">${ICON.pin}使用当前定位</button></div>
+  </section>
+  <section class="card"><h2>体感偏好</h2><p class="sub">推荐穿搭时，会按你的体质调整温度</p>
+    <div class="seg">${[['-1','怕冷'],['0','适中'],['1','怕热']].map(([v, n]) => `<button class="${String(settings.sens) === v ? 'on' : ''}" data-act="sens" data-v="${v}">${n}</button>`).join('')}</div>
+  </section>
+  <section class="card"><h2>数据</h2><p class="sub">所有记录只保存在这部手机的浏览器里，不会上传。换手机或清理浏览器数据前，记得先导出备份。</p>
+    <div class="chips"><button class="chip" data-act="export">导出备份</button><label class="chip">导入备份<input type="file" id="imp" accept="application/json,.json" hidden></label><button class="chip warn" data-act="wipe">清空所有数据</button></div>
+  </section>
+  <section class="card"><h2>装到手机桌面</h2><ul class="tips">
+    <li>iPhone：用 Safari 打开本页，点底部分享按钮 → 添加到主屏幕。</li>
+    <li>安卓：用 Chrome 或系统浏览器打开，点菜单 → 安装应用 / 添加到主屏幕。</li></ul>
+  </section>
+  <p class="foot">天气数据来自 Open-Meteo · 已记录 ${Object.keys(records).length} 天</p>`;
+}
+
+async function searchCity(q){
+  const el = document.getElementById('cityRes');
+  el.innerHTML = '<p class="sub" style="margin:10px 0">搜索中…</p>';
+  try{
+    const r = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(q)}&count=8&language=zh&format=json`);
+    const j = await r.json();
+    cityResults = j.results || [];
+    el.innerHTML = cityResults.length
+      ? cityResults.map((c, i) => `<button class="res" data-act="pick" data-i="${i}"><b>${esc(c.name)}</b><span>${esc([c.admin1, c.country].filter(Boolean).join(' · '))}</span></button>`).join('')
+      : '<p class="sub" style="margin:10px 0">没找到，换个写法试试，比如去掉“市”字或用拼音。</p>';
+  }catch(e){ el.innerHTML = '<p class="sub" style="margin:10px 0">网络不通，稍后再试。</p>' }
+}
+
+function setCity(city){
+  settings.city = city; LS.set(K.set, settings);
+  wx = { key:'', fetchedAt:0, days:{}, current:null };
+  toast('已切换到 ' + city.name);
+  state.tab = 'day'; render(); scrollTo(0, 0);
+  fetchWeather(true);
+}
+
+/* ---------- 渲染与事件 ---------- */
+const app = document.getElementById('app');
+function render(){
+  const y = scrollY;
+  app.innerHTML = state.tab === 'day' ? viewDay() : state.tab === 'cal' ? viewCal() : viewSet();
+  document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === state.tab));
+  if(state.tab === 'day') renderRecs();
+  scrollTo(0, y);
+}
+function setOn(b, on){ b.parentElement.querySelectorAll('.on').forEach(x => x.classList.remove('on')); if(on) b.classList.add('on') }
+function toast(msg){ const t = document.getElementById('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), 2400) }
+
+app.addEventListener('click', e => {
+  const b = e.target.closest('[data-act]'); if(!b) return;
+  const a = b.dataset.act, d = state.date, r = records[d] || {};
+  if(a === 'day'){ state.date = b.dataset.d; state.manual = null; if(b.dataset.go){ state.tab = 'day'; render(); scrollTo(0, 0) } else render() }
+  else if(a === 'wk'){ state.date = addDays(d, +b.dataset.n); state.manual = null; render() }
+  else if(a === 'today'){ state.date = todayStr(); state.manual = null; render() }
+  else if(a === 'mon'){ const [y, m] = state.month.split('-').map(Number); state.month = ymd(new Date(y, m - 1 + +b.dataset.n, 1)).slice(0, 7); render() }
+  else if(a === 'montoday'){ state.month = todayStr().slice(0, 7); render() }
+  else if(a === 'goset'){ state.tab = 'set'; render(); scrollTo(0, 0) }
+  else if(a === 'refresh'){ if(!settings.city){ state.tab = 'set'; render() } else fetchWeather(true) }
+  else if(a === 'manual'){ state.manual = state.manual === d ? null : d; state.mk = null; state.mwind = null; render() }
+  else if(a === 'mk'){ state.mk = b.dataset.v; setOn(b, true); const wb = b.parentElement.querySelector('[data-act=mwind]'); if(state.mwind ?? (r.manualW && r.manualW.wind)) wb.classList.add('on') }
+  else if(a === 'mwind'){ state.mwind = !(state.mwind ?? !!(r.manualW && r.manualW.wind)); b.classList.toggle('on', state.mwind) }
+  else if(a === 'msave'){
+    let hi = parseFloat(document.getElementById('mhi').value), lo = parseFloat(document.getElementById('mlo').value);
+    if(isNaN(hi) && isNaN(lo)){ toast('先填一个温度吧'); return }
+    if(isNaN(hi)) hi = lo; if(isNaN(lo)) lo = hi; if(lo > hi) [lo, hi] = [hi, lo];
+    if(hi > 50 || lo < -50){ toast('温度好像不太对'); return }
+    const old = r.manualW || {};
+    const w = getW(d);
+    const k = state.mk || old.k || (w ? ({ fog:'cloud' }[wkind(w.code)] || wkind(w.code)) : 'sun');
+    upd(d, { manualW:{ hi, lo, k, wind:!!(state.mwind ?? old.wind) } });
+    state.manual = null; render(); toast('已保存');
+  }
+  else if(a === 'mclear'){ upd(d, { manualW:null }); state.manual = null; render() }
+  else if(a === 'mcancel'){ state.manual = null; render() }
+  else if(a === 'q'){ const v = +b.dataset.v, on = r.sleepQ !== v; upd(d, { sleepQ:on ? v : null }); setOn(b, on); renderRecs() }
+  else if(a === 'mood'){ const v = b.dataset.v; upd(d, { mood:r.mood === v ? null : v }); render() }
+  else if(a === 'plan'){ upd(d, { plan:b.dataset.v }); setOn(b, true); renderRecs() }
+  else if(a === 'clearday'){ delete records[d]; LS.set(K.rec, records); render(); toast('已清除这天的记录') }
+  else if(a === 'shuffle'){ state.shuffle++; renderRecs() }
+  else if(a === 'pick'){ const c = cityResults[+b.dataset.i]; if(c) setCity({ name:c.name, admin:c.admin1 || '', lat:c.latitude, lon:c.longitude }) }
+  else if(a === 'geo'){
+    if(!navigator.geolocation || !window.isSecureContext){ toast('当前打开方式不支持定位，请直接搜索城市'); return }
+    toast('正在定位…');
+    navigator.geolocation.getCurrentPosition(
+      p => setCity({ name:'当前位置', admin:'', lat:+p.coords.latitude.toFixed(3), lon:+p.coords.longitude.toFixed(3) }),
+      () => toast('没能获取定位，请直接搜索城市'), { timeout:10000, maximumAge:3600e3 });
+  }
+  else if(a === 'sens'){ settings.sens = +b.dataset.v; LS.set(K.set, settings); setOn(b, true); toast('已保存') }
+  else if(a === 'export'){
+    const blob = new Blob([JSON.stringify({ app:'hiyori', v:1, exported:new Date().toISOString(), settings, records }, null, 1)], { type:'application/json' });
+    const el = document.createElement('a'); el.href = URL.createObjectURL(blob); el.download = `日和备份-${todayStr()}.json`;
+    document.body.appendChild(el); el.click(); el.remove(); setTimeout(() => URL.revokeObjectURL(el.href), 5000);
+  }
+  else if(a === 'wipe'){
+    if(Date.now() - wipeArm > 4000){ wipeArm = Date.now(); b.textContent = '再点一次确认清空'; setTimeout(() => { if(b.isConnected) b.textContent = '清空所有数据' }, 4000); return }
+    records = {}; settings = { city:null, sens:0 }; wx = { key:'', fetchedAt:0, days:{}, current:null };
+    Object.values(K).forEach(k => { try{ localStorage.removeItem(k) }catch(e){} });
+    wipeArm = 0; state.tab = 'day'; state.date = todayStr(); render(); toast('已清空');
+  }
+});
+
+app.addEventListener('input', e => {
+  const el = e.target;
+  if(el.id === 'sleep'){
+    const v = +el.value; el.classList.remove('unset'); el.style.setProperty('--p', (v - 3) / 9 * 100 + '%');
+    document.getElementById('sleepv').textContent = fmtH(v);
+    upd(state.date, { sleepH:v }); renderRecs();
+  } else if(el.id === 'note'){
+    const d = state.date, v = el.value; clearTimeout(noteT);
+    noteT = setTimeout(() => upd(d, { note:v.trim() ? v : null }), 400);
+  }
+});
+app.addEventListener('change', async e => {
+  if(e.target.id !== 'imp' || !e.target.files[0]) return;
+  try{
+    const j = JSON.parse(await e.target.files[0].text());
+    if(!j || typeof j.records !== 'object') throw 0;
+    Object.assign(records, j.records); LS.set(K.rec, records);
+    if(j.settings && typeof j.settings === 'object'){ settings = Object.assign(settings, j.settings); LS.set(K.set, settings) }
+    toast(`已导入 ${Object.keys(j.records).length} 天的记录`); render(); fetchWeather(true);
+  }catch(err){ toast('这个文件不是日和的备份') }
+  e.target.value = '';
+});
+app.addEventListener('submit', e => {
+  e.preventDefault();
+  if(e.target.id === 'cityForm'){ const q = document.getElementById('cityQ').value.trim(); if(q){ document.getElementById('cityQ').blur(); searchCity(q) } }
+});
+document.querySelector('nav.tabs').addEventListener('click', e => {
+  const b = e.target.closest('button'); if(!b) return;
+  if(b.dataset.tab === 'day' && state.tab === 'day') state.date = todayStr();
+  if(b.dataset.tab === 'cal') state.month = state.date.slice(0, 7);
+  state.tab = b.dataset.tab; state.manual = null; render(); scrollTo(0, 0);
+});
+document.addEventListener('visibilitychange', () => {
+  if(document.hidden) return;
+  const t = todayStr();
+  if(state.today !== t){ if(state.date === state.today) state.date = t; state.today = t; render() }
+  fetchWeather(false);
+});
+
+render();
+fetchWeather(false);
+if('serviceWorker' in navigator && window.isSecureContext && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>
