@@ -1,5 +1,5 @@
 // 日和：离线缓存。应用本身先走网络（方便更新），断网时用缓存；天气接口不缓存。
-const CACHE = 'hiyori-v1';
+const CACHE = 'hiyori-v2';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
