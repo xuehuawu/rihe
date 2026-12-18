@@ -334,17 +334,31 @@ ul.tips li::before{content:"";position:absolute;left:2px;top:.62em;width:6px;hei
 @keyframes up{from{transform:translate(-50%,40px);opacity:0}to{transform:translate(-50%,0);opacity:1}}
 @keyframes fade{from{opacity:0}}
 
-/* 语音浮层 */
-#talk{position:fixed;inset:0;z-index:40;background:rgba(25,18,15,.55);display:none;flex-direction:column;align-items:center;justify-content:center;gap:28px;padding:24px;pointer-events:none}
-#talk.on{display:flex}
-#talk .bub{width:min(320px,100%);min-height:120px;border-radius:24px;background:var(--peach-s);color:var(--ink);padding:18px;font-size:17px;line-height:1.5;display:flex;flex-direction:column;gap:12px}
-#talk.cancel .bub{background:#F5C6C0}
-#talk .wave{display:flex;gap:4px;align-items:center;height:24px}
-#talk .wave i{width:4px;border-radius:4px;background:var(--peach-t);animation:wv 1s ease-in-out infinite}
-#talk .wave i:nth-child(2){animation-delay:.15s}#talk .wave i:nth-child(3){animation-delay:.3s}#talk .wave i:nth-child(4){animation-delay:.45s}#talk .wave i:nth-child(5){animation-delay:.6s}
-@keyframes wv{0%,100%{height:6px}50%{height:22px}}
-#talk .tip{color:#fff;font-size:14px;text-align:center}
-#talk.cancel .tip{color:#FFB4AA}
+/* 语音浮层（参考微信：气泡里实时出字和波形，底部弧形按钮，上滑或点 × 取消） */
+#talk{position:fixed;inset:0;z-index:40;display:none;pointer-events:none;background:linear-gradient(to top,rgba(18,12,9,.86),rgba(18,12,9,.6) 60%,rgba(18,12,9,.5));-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);animation:fade .15s}
+#talk.on{display:block}
+.tk-bub{position:absolute;left:50%;top:26%;transform:translateX(-50%);width:max-content;min-width:168px;max-width:min(310px,86vw);padding:14px 18px 12px;border-radius:16px;background:#F9C3AC;color:#3A2A22;transition:background .15s}
+.tk-bub::after{content:"";position:absolute;left:50%;bottom:-9px;margin-left:-9px;border:9px solid transparent;border-bottom:0;border-top-color:#F9C3AC;transition:border-color .15s}
+#talkText{font-size:17px;line-height:1.55;max-height:36vh;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;word-break:break-all}
+#talkText.ph{font-size:15px;opacity:.6;text-align:center}
+.tk-wave{display:flex;align-items:center;justify-content:center;gap:3px;height:30px;margin-top:6px}
+.tk-wave i{width:3px;height:4px;border-radius:3px;background:currentColor;opacity:.8;transition:height .08s linear}
+#talk.cancel .tk-bub{background:#F25C54;color:#fff}
+#talk.cancel .tk-bub::after{border-top-color:#F25C54}
+.tk-x{position:absolute;left:calc(50% - 130px);bottom:228px;display:flex;flex-direction:column;align-items:center;gap:8px;color:rgba(255,255,255,.75);font-size:12.5px;transition:transform .15s}
+.tk-x b{width:62px;height:62px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.14);color:#fff;transition:background .15s,color .15s}
+.tk-x b svg{width:24px;height:24px}
+#talk.cancel .tk-x{transform:scale(1.18)}
+#talk.cancel .tk-x b{background:#fff;color:#F25C54}
+.tk-tip{position:absolute;left:0;right:0;bottom:168px;text-align:center;color:rgba(255,255,255,.82);font-size:14px}
+#talk.cancel .tk-tip{color:#FF9B93}
+.tk-arc{position:absolute;left:50%;bottom:-190px;width:max(150vw,620px);height:320px;transform:translateX(-50%);border-radius:50%;background:linear-gradient(#F3EEEA,#DCD5CF);box-shadow:0 -6px 30px rgba(0,0,0,.25);transition:background .15s}
+.tk-arc span{position:absolute;left:0;right:0;top:46px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:16px;font-weight:600;color:#6E6259}
+.tk-arc svg{width:24px;height:24px}
+#talk.cancel .tk-arc{background:linear-gradient(#5A524D,#45403C)}
+#talk.cancel .tk-arc span{color:#BDB3AB}
+#talk.toggle .tk-arc{background:linear-gradient(#F6B49A,#F2A88B)}
+#talk.toggle .tk-arc span{color:#fff}
 
 /* 底部导航 */
 nav.tabs{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 12px);display:flex;gap:4px;width:max-content;white-space:nowrap;padding:6px;border-radius:999px;background:var(--card);background:color-mix(in srgb,var(--card) 88%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);box-shadow:0 4px 24px rgba(80,60,40,.14);z-index:10}
@@ -364,7 +378,7 @@ nav.tabs button.on{background:var(--peach-s);color:var(--ink);font-weight:600}
 </nav>
 <div id="sheet"></div>
 <div id="page"></div>
-<div id="talk" aria-live="polite"><div class="bub"><div class="wave"><i></i><i></i><i></i><i></i><i></i></div><div id="talkText">正在听…</div></div><div class="tip" id="talkTip">松开 识别 · 上滑 取消</div></div>
+<div id="talk" aria-live="polite"><div class="tk-bub"><div id="talkText" class="ph">准备中…</div><div class="tk-wave" id="talkWave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div><div class="tk-x" id="talkX"><b><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></b><span>取消</span></div><div class="tk-tip" id="talkTip">松开 识别 · 上滑 取消</div><div class="tk-arc"><span id="talkArc"></span></div></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
 {
@@ -1275,6 +1289,8 @@ function markBroken(e){ srBroken = { e, t:Date.now() }; LS.set('hiyori.srbroken'
 let natSR = null, natPanel = null, natInfo = null;
 let vmode = LS.get('hiyori.vmode', 'hold'), lastVoiceErr = LS.get('hiyori.vlasterr', '');
 function setVmode(m){ vmode = m; LS.set('hiyori.vmode', m) }
+/* 点一下说话时，手机上的语音服务都用不了：记成 bad，以后直接用系统语音面板 */
+let vown = LS.get('hiyori.vown', '');
 function voiceKind(){
   if(!NATIVE) return SR && !srBroken ? 'hold' : 'ime';
   if(vmode === 'ime') return 'ime';
@@ -1322,7 +1338,8 @@ async function askMic(){
 function voiceBtn(d, inSheet){
   const k = voiceKind();
   if(k === 'hold') return `<button class="talk" data-talk="${d}"${inSheet ? ' data-insheet="1"' : ''}>${ICON.mic}按住 说话</button>`;
-  if(k === 'panel') return `<button class="talk" data-act="vpanel" data-d="${d}">${ICON.mic}点一下 说话</button>`;
+  if(k === 'panel') return vown === 'bad' ? `<button class="talk" data-act="vpanel" data-d="${d}">${ICON.mic}点一下 说话</button>`
+    : `<button class="talk" data-talk="${d}" data-tap="1"${inSheet ? ' data-insheet="1"' : ''}>${ICON.mic}点一下 说话</button>`;
   return inSheet ? '' : `<button class="talk" data-act="evadd" data-d="${d}" data-ime="1">${ICON.mic}语音输入</button>`;
 }
 function evBar(d){
@@ -1635,7 +1652,7 @@ async function voiceTest(){
     [h1, h2].forEach(h => h && h.remove && h.remove());
     LS.set('hiyori.vlasterr', lastVoiceErr);
     if(okSvc != null){
-      setSvc(okSvc); vbad = []; LS.set('hiyori.vbad', vbad); setVmode('hold');
+      setSvc(okSvc); vbad = []; LS.set('hiyori.vbad', vbad); setVmode('hold'); vown = ''; LS.set('hiyori.vown', '');
       add(`<b>以后按住说话会用「${esc(svcName(okSvc))}」。</b>${heard ? '刚才没听到声音，再按住说一次试试。' : ''}`);
     } else add(`<b>手机上的语音识别服务都用不了。</b>建议把上面的说话方式换成「${natPanel ? '系统语音面板' : '输入法语音'}」${natPanel ? '，不行再换「输入法语音」' : ''}。`);
     vtBusy = false; render(); setTimeout(() => { const el2 = document.getElementById('vtest'); if(el2){ el2.hidden = false; el2.innerHTML = lines.map(l => `<li>${l}</li>`).join('') } }, 0); return;
@@ -1688,7 +1705,8 @@ function pItems(){
 function micBtn(d){
   const k = voiceKind();
   if(k === 'hold') return `<div class="vmic"><button class="mic" data-talk="${d}" data-insheet="1" aria-label="按住说话">${ICON.mic}</button><span>按住说话，松开识别（点一下也行）</span></div>`;
-  if(k === 'panel') return `<div class="vmic"><button class="mic" data-act="vpanel" data-d="${d}" aria-label="点一下说话">${ICON.mic}</button><span>点一下，用系统语音面板说话</span></div>`;
+  if(k === 'panel') return vown === 'bad' ? `<div class="vmic"><button class="mic" data-act="vpanel" data-d="${d}" aria-label="点一下说话">${ICON.mic}</button><span>点一下，用系统语音面板说话</span></div>`
+    : `<div class="vmic"><button class="mic" data-talk="${d}" data-tap="1" data-insheet="1" aria-label="点一下说话">${ICON.mic}</button><span>点一下说话，说完点「说完了」</span></div>`;
   return `<div class="ime"><b>用输入法说话</b><span>点上面的输入框，再点键盘上的麦克风（有的输入法是长按空格），说完会自动拆成一条条日程。</span></div>`;
 }
 function addBtnText(){ const n = state.sheet.items.filter(x => x.x.trim()).length; return n ? `添加 ${n} 项` : '添加' }
@@ -1794,11 +1812,30 @@ function saveForm(){
 /* ---------- 按住说话 ---------- */
 let rec = null, recText = '', recCancel = false, recY = 0, recErr = '', recT0 = 0, recDate = '', recBtn = null;
 const talkEl = document.getElementById('talk');
-function talkShow(on){ talkEl.classList.toggle('on', on); talkEl.classList.toggle('cancel', on && recCancel); if(recBtn) recBtn.classList.toggle('hold', on) }
+/* 波形：App 里跟着麦克风音量（level 事件），网页里出字时跳一下 */
+let lvT = 0, lvNow = 0, waveRaf = 0;
+const WAVE_SHAPE = Array.from({ length:22 }, (_, i) => 0.35 + 0.65 * Math.sin(Math.PI * (i + 0.5) / 22));
+function waveLoop(){
+  if(!talkEl.classList.contains('on')){ waveRaf = 0; return }
+  lvNow += (lvT - lvNow) * 0.35; lvT = Math.max(0.06, lvT * 0.92);
+  const bars = document.getElementById('talkWave').children;
+  for(let i = 0; i < bars.length; i++) bars[i].style.height = (4 + 24 * Math.min(1, lvNow * WAVE_SHAPE[i] * (0.65 + 0.35 * Math.random()))) + 'px';
+  waveRaf = requestAnimationFrame(waveLoop);
+}
+function talkShow(on){
+  talkEl.classList.toggle('on', on); talkEl.classList.toggle('cancel', on && recCancel);
+  if(recBtn) recBtn.classList.toggle('hold', on);
+  if(on && !waveRaf){ lvT = 0.1; waveRaf = requestAnimationFrame(waveLoop) }
+}
 function talkUpdate(){
-  document.getElementById('talkText').textContent = recText || (rec && rec.native && !rec.ready ? '准备中…' : rec && rec.native ? '请说话…' : '正在听…');
-  document.getElementById('talkTip').textContent = recCancel ? '松开手指，取消这次' : rec && rec.toggle ? '说完 点一下屏幕 结束' : '松开 识别 · 上滑 取消';
+  const tt = document.getElementById('talkText'), notReady = rec && rec.native && !rec.ready, tog = !!(rec && rec.toggle);
+  tt.textContent = recText || (notReady ? '准备中…' : '请说话…');
+  tt.classList.toggle('ph', !recText);
+  tt.scrollTop = tt.scrollHeight;
+  document.getElementById('talkTip').textContent = recCancel ? '松开手指，取消' : notReady ? '稍等，出现「请说话」再开口' : tog ? '说完点下面「说完了」' : '松开 识别 · 上滑 取消';
+  document.getElementById('talkArc').innerHTML = tog ? '说完了' : recCancel ? '松开 取消' : ICON.mic + '松开 识别';
   talkEl.classList.toggle('cancel', recCancel);
+  talkEl.classList.toggle('toggle', tog);
 }
 /* 识别出的文字：弹层开着就接在后面，没开就打开弹层 */
 function addVoiceText(d, text){
@@ -1855,8 +1892,8 @@ function nextSvc(){
   if(n === undefined) return false;
   setSvc(n); return true;
 }
-async function startTalkNative(){
-  const me = rec = { native:true };
+async function startTalkNative(tap){
+  const me = rec = { native:true, toggle:!!tap, tap:!!tap };
   talkUpdate(); talkShow(true);
   const p = await nat('RiheSpeech', 'checkMic').catch(() => ({}));
   if(p.mic !== 'granted'){
@@ -1866,7 +1903,7 @@ async function startTalkNative(){
     return;
   }
   if(rec !== me) return;                       // 权限检查期间已经取消
-  if(me.released){ rec = null; talkShow(false); toast('按住按钮说话，说完松开'); return }
+  if(me.released){ rec = null; talkShow(false); if(!me.toggle) toast('按住按钮说话，说完松开'); return }
   me.started = true; me.t0 = Date.now(); me.svc = vsvc;
   nat('RiheSpeech', 'start', startOpts(vsvc))
     .then(r => { if(rec === me){ recText = String(r.text || recText); endTalk() } })
@@ -1879,16 +1916,18 @@ async function startTalkNative(){
 function startTalk(btn, e){
   recBtn = btn; recDate = btn.dataset.talk; recText = ''; recErr = ''; recCancel = false; recY = e.clientY; recT0 = Date.now();
   try{ btn.setPointerCapture(e.pointerId) }catch(_){}
-  if(NATIVE){ startTalkNative(); return }
+  if(NATIVE){ startTalkNative(!!btn.dataset.tap); return }
   try{
     rec = new SR(); rec.lang = 'zh-CN'; rec.interimResults = true; rec.continuous = true;
-    rec.onresult = ev => { let s = ''; for(let i = 0; i < ev.results.length; i++) s += ev.results[i][0].transcript; recText = s; talkUpdate() };
+    rec.onresult = ev => { let s = ''; for(let i = 0; i < ev.results.length; i++) s += ev.results[i][0].transcript; recText = s; lvT = 0.8; talkUpdate() };
     rec.onerror = ev => { recErr = ev.error };
     rec.onend = () => endTalk();
     rec.start();
   }catch(err){ rec = null; markBroken('start-failed'); openAdd(recDate, '', '语音识别启动失败，已改用输入法的语音输入。'); return }
   talkUpdate(); talkShow(true);
 }
+/* 点一下说话：换了语音服务后自动接着听，用户不用再点 */
+function restartTap(d){ recBtn = null; recDate = d; recText = ''; recErr = ''; recCancel = false; recT0 = Date.now(); startTalkNative(true) }
 function endTalk(){
   if(!rec) return;
   const r = rec; rec = null; talkShow(false);
@@ -1904,6 +1943,12 @@ function endTalk(){
       /* 一开始就报"没听到"（还没准备好听），或连续两次都这样，多半是这部手机的识别服务本身不工作 */
       const instant = err === 'no-speech' && !r.ready && Date.now() - (r.t0 || recT0) < 2500;
       if(err === 'no-speech') natFails++;
+      if(r.tap && (instant || natFails >= 2 || ['network','server','client','language','no-service'].includes(err))){
+        natFails = 0;
+        if(nextSvc()){ setTimeout(() => restartTap(d), 250); return }
+        vown = 'bad'; LS.set('hiyori.vown', vown); render(); if(state.sheet) renderSheet();
+        voicePanel(d); return;
+      }
       if(instant || natFails >= 2 || ['network','server','client','language','no-service'].includes(err)){
         natFails = 0;
         if(err === 'no-service' && !r.svc) natSR = false;
@@ -1930,7 +1975,12 @@ function endTalk(){
 }
 document.addEventListener('pointerdown', e => {
   /* 点一下开始的模式：说完再点一下屏幕任何地方就结束 */
-  if(rec && rec.toggle){ e.preventDefault(); stopTalk(null, true); return }
+  if(rec && rec.toggle){
+    e.preventDefault();
+    const x = document.getElementById('talkX').getBoundingClientRect();
+    if(e.clientX > x.left - 16 && e.clientX < x.right + 16 && e.clientY > x.top - 16 && e.clientY < x.bottom + 16){ recCancel = true; talkUpdate() }
+    stopTalk(null, true); return;
+  }
   const b = e.target.closest('[data-talk]'); if(!b) return;
   e.preventDefault();
   startTalk(b, e);
@@ -1950,7 +2000,7 @@ const stopTalk = (e, force) => {
     if(recCancel){ rec = null; talkShow(false); nat('RiheSpeech', 'cancel').catch(() => {}); return }
     /* 服务还没准备好就松手：这时停止会被服务报成 E5，不算它坏了，提示等一下再说 */
     if(!me.ready){ rec = null; talkShow(false); nat('RiheSpeech', 'cancel').catch(() => {}); toast('语音还在准备，等出现「请说话」再开口'); return }
-    document.getElementById('talkTip').textContent = '识别中…';
+    document.getElementById('talkTip').textContent = '识别中…'; document.getElementById('talkArc').textContent = '识别中…';
     nat('RiheSpeech', 'stop').catch(() => {});
     setTimeout(() => { if(rec === me) endTalk() }, 6000);   // 服务一直不回话：有边说边出的文字就用它
     return;
@@ -2151,6 +2201,7 @@ function initNative(){
     if(v !== natSR || p !== natPanel){ natSR = v; natPanel = p; render() }
   }).catch(() => { natSR = false; natPanel = ''; render() });
   natOn('RiheSpeech', 'ready', () => { if(rec && rec.native){ rec.ready = true; talkUpdate() } });
+  natOn('RiheSpeech', 'level', o => { if(rec && rec.native && o) lvT = Math.max(lvT, Math.min(1, Math.max(0, (o.v + 1) / 10))) });
   natOn('RiheSpeech', 'partial', o => { if(rec && rec.native && o && o.text){ recText = o.text; talkUpdate() } });
   nat('LocalNotifications', 'createChannel', { id:'rihe-ev', name:'日程提醒', description:'日程到点提醒', importance:4, visibility:1, vibration:true }).catch(() => {});
   nat('LocalNotifications', 'createChannel', { id:'rihe-am', name:'早晨穿搭', description:'每天早上的穿搭和日程', importance:3, visibility:1 }).catch(() => {});
@@ -2314,7 +2365,7 @@ document.addEventListener('click', e => {
   else if(a === 'vpanel') voicePanel(b.dataset.d);
   else if(a === 'vuse'){
     const v = b.dataset.v, s = state.sheet; setVmode(v); natFails = 0;
-    if(v === 'hold') resetSvc();
+    if(v === 'hold'){ resetSvc(); vown = ''; LS.set('hiyori.vown', '') }
     if(s){ s.why = ''; s.fix = false; renderSheet() }
     render();
     if(v === 'panel' && s) voicePanel(s.date);

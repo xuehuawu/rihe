@@ -223,7 +223,17 @@ public class RiheSpeechPlugin extends Plugin {
         public void onBeginningOfSpeech() {}
 
         @Override
-        public void onRmsChanged(float rmsdB) {}
+        public void onRmsChanged(float rmsdB) {
+            /* 音量，页面用来画波形；限一下频率 */
+            long now = System.currentTimeMillis();
+            if (now - lastLevel < 70) return;
+            lastLevel = now;
+            JSObject o = new JSObject();
+            o.put("v", rmsdB);
+            notifyListeners("level", o);
+        }
+
+        private long lastLevel = 0;
 
         @Override
         public void onBufferReceived(byte[] buffer) {}
