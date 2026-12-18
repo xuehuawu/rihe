@@ -1,0 +1,14 @@
+{
+  "appId": "io.github.xuehuawu.rihe",
+  "appName": "日和",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#FAF6F2"
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_rihe",
+      "iconColor": "#E8A383"
+    }
+  }
+}

@@ -1,0 +1,8 @@
+node_modules/
+www/
+*.jks
+*.keystore
+*.p12
+signing/
+mock.html
+.claude/

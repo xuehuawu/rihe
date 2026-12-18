@@ -216,6 +216,10 @@ ul.tips li::before{content:"";position:absolute;left:2px;top:.62em;width:6px;hei
 .res span{font-size:13px;color:var(--mute);text-align:right}
 .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;padding:4px;border-radius:16px;background:var(--bg);margin-top:12px}
 .seg button{height:40px;border-radius:12px;font-size:15px;color:var(--mute)}
+.seg.n4{grid-template-columns:repeat(4,1fr)}
+.seg.n5{grid-template-columns:repeat(5,1fr)}
+.seg.n4 button,.seg.n5 button{font-size:14px;padding:0 2px}
+.card p.lbl + .seg{margin-top:0}
 .seg button.on{background:var(--card);color:var(--ink);font-weight:600;box-shadow:var(--shadow)}
 .card .chips{margin-top:12px}
 .card ul.tips{margin-top:10px}
@@ -233,6 +237,8 @@ ul.tips li::before{content:"";position:absolute;left:2px;top:.62em;width:6px;hei
 .ime span{color:var(--mute)}
 .vt{margin-top:12px;padding:12px 14px;border-radius:14px;background:var(--bg)}
 .vt li{font-size:13.5px}
+.card p.lbl{margin:16px 0 8px}
+.why2 .chip{display:flex;width:max-content;margin-top:8px;background:var(--card)}
 .pitems{display:grid;gap:10px;margin-top:14px}
 .pit{display:grid;grid-template-columns:minmax(0,1fr) 40px;gap:8px;padding:12px;border-radius:16px;background:var(--bg)}
 .pit .f2{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:8px;margin-top:8px}
@@ -389,6 +395,13 @@ function parseSchedule(text, today, defDate){
   return out;
 }
 /*PARSER-END*/
+
+/* ---------- 安卓 App（Capacitor）：同一份页面装进原生外壳，能用系统语音识别、通知提醒等 ---------- */
+const CAP = window.Capacitor;
+const NATIVE = !!(CAP && CAP.isNativePlatform && CAP.isNativePlatform() && CAP.nativePromise);
+const nat = (plugin, method, opts) => CAP.nativePromise(plugin, method, opts || {});
+const natOn = (plugin, ev, cb) => CAP.addListener(plugin, ev, cb);
+const REPO = 'xuehuawu/rihe';
 
 /* ---------- 存储 ---------- */
 const K = { rec:'hiyori.records', set:'hiyori.settings', wx:'hiyori.weather', ev:'hiyori.events' };
@@ -547,7 +560,7 @@ function upd(d, patch){
 const complete = d => { const r = records[d] || {}; return r.sleepH != null && r.sleepQ != null && !!r.mood };
 const evOf = d => (events[d] || []).slice().sort((a, b) => (a.t || '').localeCompare(b.t || ''));
 const evOpen = d => (events[d] || []).filter(e => !e.done).length;
-function saveEv(){ for(const k in events) if(!events[k].length) delete events[k]; LS.set(K.ev, events) }
+function saveEv(){ for(const k in events) if(!events[k].length) delete events[k]; LS.set(K.ev, events); syncReminders() }
 function addEv(d, t, x){ if(!events[d]) events[d] = []; events[d].push({ id:Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t:t || '', x, done:false }) }
 function findEv(d, id){ return (events[d] || []).find(e => e.id === id) }
 
@@ -593,6 +606,7 @@ async function fetchWeather(force){
     for(const k in wx.days) if(k < old) delete wx.days[k];
     for(const k in records) if(wx.days[k] && !records[k].manualW) records[k].w = wx.days[k];
     LS.set(K.wx, wx); LS.set(K.rec, records);
+    syncReminders();
   }catch(e){
     wxErr = navigator.onLine === false ? '现在没有网络，可以先手动填写温度。' : '天气获取失败，稍后点右上角重试，或手动填写。';
   }
@@ -913,30 +927,51 @@ const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 /* 网页语音识别失败过（比如安卓连不上 Google 语音服务）就记住，改用输入法语音 */
 let srBroken = LS.get('hiyori.srbroken', null);
 function markBroken(e){ srBroken = { e, t:Date.now() }; LS.set('hiyori.srbroken', srBroken) }
+/* App 里用系统语音识别服务；natSR：null 还没查、true 有、false 这部手机没有 */
+let natSR = null;
+const canTalk = () => !srBroken && (NATIVE ? natSR !== false : !!SR);
 function browserName(){
   const u = navigator.userAgent;
+  if(NATIVE) return '日和 App';
   return [[/MicroMessenger/,'微信内置浏览器'],[/HuaweiBrowser|HBPC/,'华为浏览器'],[/MiuiBrowser|XiaoMi\//,'小米浏览器'],[/HeyTapBrowser|OppoBrowser/,'OPPO 浏览器'],
     [/VivoBrowser/,'vivo 浏览器'],[/UCBrowser/,'UC 浏览器'],[/MQQBrowser|QQBrowser/,'QQ 浏览器'],[/Quark/,'夸克'],[/SamsungBrowser/,'三星浏览器'],[/EdgA|Edg\//,'Edge'],
     [/Firefox/,'Firefox'],[/Chrome/,'Chrome'],[/Safari/,'Safari']].find(([re]) => re.test(u))?.[1] || '未知浏览器';
 }
-const PERM_HELP = '日和是网页应用，麦克风权限挂在浏览器名下，所以系统设置里找不到「日和」。请检查两处：1. 手机「设置 → 应用 → ' + browserName() + ' → 权限 → 麦克风」设为允许；2. 浏览器里「设置 → 网站设置 → 麦克风」，确认 xuehuawu.github.io 没有被屏蔽。';
+const PERM_HELP = NATIVE ? '没有麦克风权限。请到手机「设置 → 应用 → 日和 → 权限 → 麦克风」设为允许。' : '日和是网页应用，麦克风权限挂在浏览器名下，所以系统设置里找不到「日和」。请检查两处：1. 手机「设置 → 应用 → ' + browserName() + ' → 权限 → 麦克风」设为允许；2. 浏览器里「设置 → 网站设置 → 麦克风」，确认 xuehuawu.github.io 没有被屏蔽。';
 function srAdvice(e){
   return {
     'not-allowed': PERM_HELP,
-    'network': '连不上语音识别服务。安卓上的网页语音识别要用 Google 的服务，国内网络一般连不上。请改用输入法自带的语音输入。',
+    'network': NATIVE ? '连不上手机的语音识别服务（多半是 Google 语音服务，国内网络连不上）。请改用输入法自带的语音输入。'
+      : '连不上语音识别服务。安卓上的网页语音识别要用 Google 的服务，国内网络一般连不上。请改用输入法自带的语音输入。',
+    'no-service': '这部手机没有系统语音识别服务（没装 Google 的国产手机大多如此）。请改用输入法自带的语音输入，效果一样。',
+    'busy': '语音识别服务正忙，稍等一下再按住说话。',
     'service-not-allowed': `${browserName()}关闭了网页语音识别（很多手机自带浏览器都这样）。可以换 Chrome 试试，或用输入法自带的语音输入。`,
     'language-not-supported': '这台手机的语音服务不支持中文识别，请用输入法自带的语音输入。',
     'audio-capture': '没检测到麦克风，或麦克风正被别的应用占用。',
     'no-speech': '没听到声音，靠近一点再说一次。',
   }[e] || '语音识别出错了，请用输入法自带的语音输入。';
 }
+/* 系统语音插件的报错文字 → 统一的错误代码 */
+function natErr(m){
+  m = String(m || '');
+  if(/permission/i.test(m)) return 'not-allowed';
+  if(/not available|unavailable|not implemented/i.test(m)) return 'no-service';
+  if(/network|server/i.test(m)) return 'network';
+  if(/busy/i.test(m)) return 'busy';
+  if(/audio/i.test(m)) return 'audio-capture';
+  return 'no-speech';
+}
 async function askMic(){
+  if(NATIVE){
+    const p = await nat('SpeechRecognition', 'requestPermissions').catch(() => ({}));
+    return p.speechRecognition === 'granted' ? 'granted' : 'denied';
+  }
   if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return 'unsupported';
   try{ const s = await navigator.mediaDevices.getUserMedia({ audio:true }); s.getTracks().forEach(t => t.stop()); return 'granted' }
   catch(e){ return e.name === 'NotAllowedError' || e.name === 'SecurityError' ? 'denied' : 'error' }
 }
 function evBar(d){
-  const voice = SR && !srBroken
+  const voice = canTalk()
     ? `<button class="talk" data-talk="${d}">${ICON.mic}按住 说话</button>`
     : `<button class="talk" data-act="evadd" data-d="${d}" data-ime="1">${ICON.mic}语音输入</button>`;
   return `<div class="evbar">${voice}<button class="chip kb" data-act="evadd" data-d="${d}" aria-label="打字添加日程">${ICON.plus}</button></div>`;
@@ -1057,20 +1092,27 @@ function viewSet(){
     <div class="seg">${[['-1','怕冷'],['0','适中'],['1','怕热']].map(([v, n]) => `<button class="${String(settings.sens) === v ? 'on' : ''}" data-act="sens" data-v="${v}">${n}</button>`).join('')}</div>
   </section>
   <section class="card"><h2>语音添加日程</h2>
-    <p class="sub">${!SR ? `${browserName()}不支持网页内语音识别，点「语音输入」后用输入法自带的语音输入，效果一样。`
+    <p class="sub">${NATIVE && natSR === false ? '这部手机没有系统语音识别服务，点「语音输入」后用输入法自带的语音输入，效果一样。'
+      : !NATIVE && !SR ? `${browserName()}不支持网页内语音识别，点「语音输入」后用输入法自带的语音输入，效果一样。`
       : srBroken ? `上次按住说话没成功（${esc(srBroken.e)}），现在会直接打开输入框，用输入法的语音输入。`
       : '在日历或今日页「按住 说话」，松开后自动识别成日程，确认后保存。'}</p>
     <div class="chips"><button class="chip" data-act="vtest">${ICON.mic}检测语音识别</button>${srBroken ? '<button class="chip" data-act="srreset">重新启用按住说话</button>' : ''}</div>
     <ul class="tips vt" id="vtest" hidden></ul>
     <ul class="tips"><li>可以一次说好几件：“明天下午三点开会，周五晚上和朋友吃饭”。</li><li>能听懂：今天/明天/后天、周几、下周几、几号、几月几号、几天后、上午/下午/晚上几点。</li></ul>
   </section>
-  <section class="card"><h2>数据</h2><p class="sub">所有记录只保存在这部手机的浏览器里，不会上传。换手机或清理浏览器数据前，记得先导出备份。</p>
-    <div class="chips"><button class="chip" data-act="export">导出备份</button><label class="chip">导入备份<input type="file" id="imp" accept="application/json,.json" hidden></label><button class="chip warn" data-act="wipe">清空所有数据</button></div>
+  ${NATIVE ? remindCard() : ''}
+  <section class="card"><h2>数据</h2><p class="sub">${NATIVE
+      ? '所有记录只保存在这部手机的日和 App 里，不会上传。之前在浏览器里用过日和的话，在浏览器版「设置 → 导出备份」，再在这里「导入备份」就能接着用。'
+      : '所有记录只保存在这部手机的浏览器里，不会上传。换手机或清理浏览器数据前，记得先导出备份。'}</p>
+    <div class="chips"><button class="chip" data-act="export">导出备份</button><label class="chip">导入备份<input type="file" id="imp" accept="application/json,.json,text/plain,*/*" hidden></label><button class="chip warn" data-act="wipe">清空所有数据</button></div>
   </section>
-  <section class="card"><h2>装到手机桌面</h2><ul class="tips">
+  ${NATIVE ? `<section class="card"><h2>关于</h2><p class="sub">日和 App ${esc(appVer ? 'v' + appVer : '')}</p>
+    <div class="chips"><button class="chip" data-act="upd">检查更新</button></div><p class="sub" id="updRes" style="margin-top:8px"></p></section>`
+  : `<section class="card"><h2>装到手机上</h2><ul class="tips">
+    <li>安卓：可以<a href="https://github.com/${REPO}/releases/latest" target="_blank" rel="noopener">下载日和 App（APK）</a>，能用日程提醒、早晨穿搭推送和系统语音识别。</li>
     <li>iPhone：用 Safari 打开本页，点底部分享按钮 → 添加到主屏幕。</li>
-    <li>安卓：用 Chrome 或系统浏览器打开，点菜单 → 安装应用 / 添加到主屏幕。</li></ul>
-  </section>
+    <li>也可以用安卓浏览器菜单里的「安装应用 / 添加到主屏幕」。</li></ul>
+  </section>`}
   <p class="foot">天气数据来自 Open-Meteo · 已记录 ${Object.keys(records).length} 天 · ${Object.values(events).reduce((a, l) => a + l.length, 0)} 条日程</p>`;
 }
 
@@ -1100,6 +1142,29 @@ async function voiceTest(){
   const el = document.getElementById('vtest'); if(!el || vtBusy) return;
   vtBusy = true; el.hidden = false;
   const lines = [], show = () => { el.innerHTML = lines.map(l => `<li>${l}</li>`).join('') }, add = s => { lines.push(s); show() };
+  if(NATIVE){
+    add('日和 App · 使用手机自带的语音识别服务');
+    const av = await nat('SpeechRecognition', 'available').catch(() => ({}));
+    natSR = !!av.available;
+    if(!natSR){ add('<b>这部手机没有系统语音识别服务。</b>' + esc(srAdvice('no-service'))); vtBusy = false; render(); return }
+    add('有系统语音识别服务');
+    if(await askMic() !== 'granted'){ add('<b>麦克风没有被允许。</b>' + esc(PERM_HELP)); vtBusy = false; return }
+    add('麦克风已允许');
+    add('<b>现在请说一句话</b>，比如“明天下午三点开会”…');
+    const stopT = setTimeout(() => nat('SpeechRecognition', 'stop').catch(() => {}), 6000);
+    try{
+      const r = await nat('SpeechRecognition', 'start', { language:'zh-CN', maxResults:1, partialResults:false, popup:false });
+      const got = (r.matches || [])[0] || '';
+      lines.pop();
+      if(got){ add(`<b>识别成功：</b>“${esc(got)}”。按住说话可以用了。`); srBroken = null; try{ localStorage.removeItem('hiyori.srbroken') }catch(_){} }
+      else add('<b>没听清</b>，再试一次。');
+    }catch(e){
+      const err = natErr(e && e.message); lines.pop();
+      add(`<b>识别失败</b>（${esc(e && e.message || err)}）：${esc(srAdvice(err))}`);
+      if(['network','no-service'].includes(err)) markBroken(err);
+    }
+    clearTimeout(stopT); vtBusy = false; return;
+  }
   add(`浏览器：${esc(browserName())}${window.matchMedia('(display-mode: standalone)').matches ? '（桌面图标打开）' : ''}`);
   if(!SR){ add('这个浏览器没有网页语音识别功能。<b>请用输入法的语音输入</b>：点「语音输入」，再点键盘上的麦克风。'); vtBusy = false; return }
   add('支持网页语音识别');
@@ -1153,9 +1218,9 @@ function renderSheet(){
     body = `<h3>添加日程</h3><p class="sub">默认记在 ${mdw(s.date)}；说了日期就按你说的来。</p>
       <textarea id="evText" class="ta" rows="3" placeholder="例如：明天下午三点和小王开会，周五晚上去健身">${esc(s.text)}</textarea>
       ${s.why ? `<p class="why2">${esc(s.why)}</p>` : ''}
-      ${SR && !srBroken ? '<p class="hint">可以直接打字，也可以按住下面的按钮说话。</p>'
+      ${canTalk() ? '<p class="hint">可以直接打字，也可以按住下面的按钮说话。</p>'
         : `<div class="ime"><b>用输入法的语音输入</b><span>键盘弹出后，点键盘上的麦克风（有的输入法是长按空格）说出日程，说完下面会自动拆成一条条日程。</span></div>`}
-      ${SR && !srBroken ? `<div class="evbar"><button class="talk" data-talk="${s.date}" data-insheet="1">${ICON.mic}按住 说话</button></div>` : ''}
+      ${canTalk() ? `<div class="evbar"><button class="talk" data-talk="${s.date}" data-insheet="1">${ICON.mic}按住 说话</button></div>` : ''}
       <div class="pitems" id="pitems">${pItems()}</div>
       <div class="sheetbtns"><button class="chip" data-act="sheetclose">取消</button><button class="btn" id="addBtn" data-act="padd" ${s.items.length ? '' : 'disabled'}>${addBtnText()}</button></div>`;
   } else {
@@ -1180,9 +1245,28 @@ function srMsg(e){
   return { 'not-allowed':'需要允许使用麦克风；也可以用输入法的语音输入', 'service-not-allowed':'这里用不了网页语音，请用输入法的语音输入',
     'network':'语音服务连不上，请用输入法的语音输入', 'no-speech':'没听清，再说一次吧', 'audio-capture':'没找到麦克风' }[e] || '语音识别出错了，可以改用打字';
 }
+/* App 里：用手机系统的语音识别服务。按住开始，松开时停止并拿到整句结果 */
+async function startTalkNative(){
+  const me = rec = { native:true };
+  talkUpdate(); talkShow(true);
+  const p = await nat('SpeechRecognition', 'checkPermissions').catch(() => ({}));
+  if(p.speechRecognition !== 'granted'){
+    rec = null; talkShow(false);
+    if(await askMic() === 'granted') toast('已经允许使用麦克风，请再按住说一次');
+    else openAdd(recDate, '', PERM_HELP + ' 现在可以先用输入法的语音输入。');
+    return;
+  }
+  if(rec !== me) return;                       // 权限检查期间已经松手
+  if(me.released){ rec = null; talkShow(false); toast('按住按钮说话，说完松开'); return }
+  me.started = true;
+  nat('SpeechRecognition', 'start', { language:'zh-CN', maxResults:1, partialResults:false, popup:false })
+    .then(r => { if(rec === me){ recText = (r.matches || [])[0] || ''; endTalk() } })
+    .catch(err => { if(rec === me){ recErr = natErr(err && err.message); endTalk() } });
+}
 function startTalk(btn, e){
   recBtn = btn; recDate = btn.dataset.talk; recText = ''; recErr = ''; recCancel = false; recY = e.clientY; recT0 = Date.now();
   try{ btn.setPointerCapture(e.pointerId) }catch(_){}
+  if(NATIVE){ startTalkNative(); return }
   try{
     rec = new SR(); rec.lang = 'zh-CN'; rec.interimResults = true; rec.continuous = true;
     rec.onresult = ev => { let s = ''; for(let i = 0; i < ev.results.length; i++) s += ev.results[i][0].transcript; recText = s; talkUpdate() };
@@ -1195,7 +1279,7 @@ function startTalk(btn, e){
 function endTalk(){
   if(!rec) return;
   const r = rec; rec = null; talkShow(false);
-  try{ r.abort() }catch(_){}
+  if(!r.native) try{ r.abort() }catch(_){}
   const text = recText.trim();
   if(recCancel) return;
   if(!text){
@@ -1207,6 +1291,8 @@ function endTalk(){
         if(p === 'granted') toast('已经拿到麦克风权限，请再按住说一次');
         else { markBroken('not-allowed'); openAdd(d, '', PERM_HELP + ' 现在可以先用输入法的语音输入。') }
       });
+    } else if(err === 'no-service'){
+      natSR = false; openAdd(d, '', srAdvice(err)); render();
     } else if(['service-not-allowed','network','language-not-supported'].includes(err)){
       markBroken(err); openAdd(d, '', srAdvice(err) + ' 以后会直接打开输入框，可在「设置」里重新检测。');
     } else toast(srMsg(err));
@@ -1223,10 +1309,143 @@ document.addEventListener('pointerdown', e => {
   startTalk(b, e);
 });
 document.addEventListener('pointermove', e => { if(rec){ const c = e.clientY < recY - 70; if(c !== recCancel){ recCancel = c; talkUpdate() } } });
-const stopTalk = () => { if(rec){ try{ rec.stop() }catch(_){ endTalk() } setTimeout(() => { if(rec) endTalk() }, 1500) } };
+const stopTalk = () => {
+  if(!rec) return;
+  if(rec.native){
+    const me = rec; if(me.released) return;
+    me.released = true;
+    if(!me.started) return;                     // 还在等权限，交给 startTalkNative 处理
+    if(recCancel){ rec = null; talkShow(false); nat('SpeechRecognition', 'stop').catch(() => {}); return }
+    document.getElementById('talkTip').textContent = '识别中…';
+    nat('SpeechRecognition', 'stop').catch(() => {});
+    setTimeout(() => { if(rec === me) endTalk() }, 8000);   // 服务一直不回话就放弃
+    return;
+  }
+  try{ rec.stop() }catch(_){ endTalk() }
+  setTimeout(() => { if(rec) endTalk() }, 1500);
+};
 document.addEventListener('pointerup', stopTalk);
 document.addEventListener('pointercancel', stopTalk);
 document.addEventListener('contextmenu', e => { if(e.target.closest('[data-talk]')) e.preventDefault() });
+
+/* ---------- 日程提醒和早晨穿搭推送（只在安卓 App 里） ---------- */
+const RM_DEF = { on:false, lead:10, allday:true, morning:false, mt:'07:30' };
+const rmOpt = () => Object.assign({}, RM_DEF, settings.remind || {});
+let exactOK = null, notifOK = null, appVer = '';
+function setRm(patch){ settings.remind = Object.assign(rmOpt(), patch); LS.set(K.set, settings); syncReminders() }
+const nid = s => { let h = 7; for(const ch of s) h = (h * 31 + ch.charCodeAt(0)) | 0; return Math.abs(h) % 2000000000 + 1 };
+const atOf = (d, hm) => { const [y, m, dd] = d.split('-').map(Number), [h, mi] = hm.split(':').map(Number); return new Date(y, m - 1, dd, h, mi).getTime() };
+const leadTxt = n => n >= 60 ? `${n / 60} 小时` : `${n} 分钟`;
+function morningText(d){
+  const c = makeCtx(d); if(!c.hasW) return null;
+  const o = outfit(c), w = c.w, ev = evOf(d).filter(e => !e.done);
+  const wear = o.items.map(i => i.n).slice(0, 4).join('、');
+  const first = ev.find(e => e.t) || ev[0];
+  const rain = w.ra != null ? `${w.ra} 点前后有雨，带伞。` : c.rain ? '有雨，带伞。' : '';
+  return {
+    title: `今天 ${Math.round(w.tmin)}°~${Math.round(w.tmax)}° · ${o.b.n}`,
+    body: `穿：${wear}。${rain}${ev.length ? `今天 ${ev.length} 个日程${first ? `，${first.t ? first.t + ' ' : ''}${first.x}` : ''}。` : ''}`,
+  };
+}
+let syncT = 0;
+function syncReminders(){ if(!NATIVE) return; clearTimeout(syncT); syncT = setTimeout(doSync, 500) }
+async function doSync(){
+  const o = rmOpt(), was = `${notifOK}/${exactOK}`;
+  try{ await doSync2(o) }catch(e){ console.warn('提醒同步失败', e) }
+  /* 权限状态变了就刷新设置页上的提示（用户正在输入时不打断） */
+  if(was !== `${notifOK}/${exactOK}` && state.tab === 'set' && !state.sheet && !(document.activeElement && document.activeElement.matches('input,textarea'))) render();
+}
+async function doSync2(o){
+  {
+    const pend = await nat('LocalNotifications', 'getPending');
+    if(pend.notifications && pend.notifications.length) await nat('LocalNotifications', 'cancel', { notifications:pend.notifications.map(n => ({ id:n.id })) });
+    if(!o.on && !o.morning) return;
+    const perm = await nat('LocalNotifications', 'checkPermissions');
+    notifOK = perm.display === 'granted';
+    if(!notifOK) return;
+    const ex = await nat('LocalNotifications', 'checkExactNotificationSetting').catch(() => ({}));
+    exactOK = ex.exact_alarm === 'granted';
+    const now = Date.now() + 5000, t0 = todayStr(), list = [];
+    const base = { smallIcon:'ic_stat_rihe', iconColor:'#E8A383', isExactNotification:exactOK, autoCancel:true };
+    if(o.on) for(let i = 0; i < 45; i++){
+      const d = addDays(t0, i);
+      for(const e of evOf(d)){
+        if(e.done) continue;
+        let at, body;
+        if(e.t){ at = atOf(d, e.t) - o.lead * 60e3; body = `${e.t} 开始` + (o.lead ? `，还有 ${leadTxt(o.lead)}` : '') }
+        else if(o.allday){ at = atOf(d, '08:00'); body = '今天的待办，别忘了' }
+        else continue;
+        if(at > now) list.push(Object.assign({ id:nid(d + e.id), title:e.x, body, channelId:'rihe-ev', extra:{ d }, schedule:{ at:new Date(at), allowWhileIdle:true } }, base));
+      }
+    }
+    if(o.morning) for(let i = 0; i < 7; i++){
+      const d = addDays(t0, i), at = atOf(d, o.mt), m = at > now && morningText(d);
+      if(m) list.push(Object.assign({ id:nid('m' + d), title:m.title, body:m.body, largeBody:m.body, channelId:'rihe-am', extra:{ d }, schedule:{ at:new Date(at), allowWhileIdle:true } }, base));
+    }
+    list.sort((a, b) => a.schedule.at - b.schedule.at);
+    if(list.length) await nat('LocalNotifications', 'schedule', { notifications:list.slice(0, 60) });
+  }
+}
+function remindCard(){
+  const o = rmOpt();
+  const tog = (act, on, label) => `<button class="chip${on ? ' on' : ''}" data-act="${act}" aria-pressed="${on}">${on ? ICON.check : ''}${label}</button>`;
+  return `<section class="card"><h2>提醒</h2>
+    <p class="sub">到时间会在通知栏提醒你，不用打开日和。</p>
+    <div class="chips">${tog('rmon', o.on, '日程提醒')}${tog('rmam', o.morning, '每天早上推送穿搭')}</div>
+    ${o.on ? `<p class="lbl">提前多久</p><div class="seg n4">${[0, 10, 30, 60].map(n => `<button class="${o.lead === n ? 'on' : ''}" data-act="rmlead" data-v="${n}">${n ? leadTxt(n).replace(' 分钟', '分钟').replace(' 小时', '小时') : '准时'}</button>`).join('')}</div>
+      <div class="chips">${tog('rmall', o.allday, '没写时间的日程，当天早上 8 点提醒')}</div>` : ''}
+    ${o.morning ? `<p class="lbl">推送时间</p><div class="seg n5">${['06:30', '07:00', '07:30', '08:00', '08:30'].map(t => `<button class="${o.mt === t ? 'on' : ''}" data-act="rmmt" data-v="${t}">${t}</button>`).join('')}</div>` : ''}
+    ${(o.on || o.morning) && notifOK === false ? `<p class="why2">通知权限没打开，提醒发不出来。<button class="chip" data-act="rmperm">打开通知权限</button></p>` : ''}
+    ${(o.on || o.morning) && exactOK === false ? `<p class="why2">还没允许「闹钟和提醒」，提醒可能晚几分钟。<button class="chip" data-act="rmexact">允许准时提醒</button></p>` : ''}
+    ${o.on || o.morning ? '<ul class="tips"><li>国产手机如果收不到提醒：到「设置 → 应用 → 日和」里打开「自启动」，耗电管理设为「不限制 / 允许后台活动」。</li></ul>' : ''}
+  </section>`;
+}
+async function askNotif(){
+  let p = await nat('LocalNotifications', 'checkPermissions').catch(() => ({}));
+  if(p.display !== 'granted') p = await nat('LocalNotifications', 'requestPermissions').catch(() => ({}));
+  notifOK = p.display === 'granted';
+  if(!notifOK) toast('没有通知权限：请到「设置 → 应用 → 日和 → 通知」里打开');
+  return notifOK;
+}
+async function checkUpdate(){
+  const el = document.getElementById('updRes'); if(el) el.textContent = '正在检查…';
+  try{
+    const r = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`); if(!r.ok) throw 0;
+    const j = await r.json(), v = String(j.tag_name || '').replace(/^v/, '');
+    const newer = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number); for(let i = 0; i < 3; i++){ if((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0) } return false };
+    const apk = (j.assets || []).find(a => /\.apk$/.test(a.name));
+    if(el) el.innerHTML = v && appVer && newer(v, appVer) && apk
+      ? `有新版本 v${esc(v)}：<a href="${esc(apk.browser_download_url)}" target="_blank" rel="noopener">下载安装</a>（直接覆盖安装，记录不会丢）`
+      : '已经是最新版本';
+  }catch(e){ if(el) el.textContent = '检查失败，可能是网络连不上 GitHub，稍后再试' }
+}
+async function exportNative(json, name){
+  try{
+    const r = await nat('Filesystem', 'writeFile', { path:name, data:json, directory:'CACHE', encoding:'utf8' });
+    await nat('Share', 'share', { title:'日和备份', files:[r.uri], dialogTitle:'保存或发送备份文件' });
+  }catch(e){ if(!/cancel/i.test(e && e.message || '')) toast('导出没有成功：' + (e && e.message || '未知原因')) }
+}
+function initNative(){
+  if(!NATIVE) return;
+  nat('App', 'getInfo').then(i => { appVer = i.version || ''; if(state.tab === 'set') render() }).catch(() => {});
+  nat('SpeechRecognition', 'available').then(r => { const v = !!r.available; if(v !== natSR){ natSR = v; render() } }).catch(() => { natSR = false; render() });
+  nat('LocalNotifications', 'createChannel', { id:'rihe-ev', name:'日程提醒', description:'日程到点提醒', importance:4, visibility:1, vibration:true }).catch(() => {});
+  nat('LocalNotifications', 'createChannel', { id:'rihe-am', name:'早晨穿搭', description:'每天早上的穿搭和日程', importance:3, visibility:1 }).catch(() => {});
+  natOn('LocalNotifications', 'localNotificationActionPerformed', a => {
+    const d = a && a.notification && a.notification.extra && a.notification.extra.d;
+    if(d){ closeSheet(); state.date = d; state.tab = 'day'; state.manual = null; render(); scrollTo(0, 0) }
+  });
+  /* 安卓返回键：先关弹层，再回到今天，最后才退到后台 */
+  natOn('App', 'backButton', () => {
+    if(rec){ recCancel = true; stopTalk(); talkShow(false); rec = null; return }
+    if(state.sheet){ closeSheet(); return }
+    if(state.manual){ state.manual = null; render(); return }
+    if(state.tab !== 'day' || state.date !== todayStr()){ state.tab = 'day'; state.date = todayStr(); render(); scrollTo(0, 0); return }
+    nat('App', 'minimizeApp').catch(() => nat('App', 'exitApp'));
+  });
+  natOn('App', 'resume', () => syncReminders());
+  syncReminders();
+}
 
 /* ---------- 渲染与事件 ---------- */
 const app = document.getElementById('app');
@@ -1339,9 +1558,24 @@ document.addEventListener('click', e => {
   }
   else if(a === 'vtest') voiceTest();
   else if(a === 'srreset'){ srBroken = null; try{ localStorage.removeItem('hiyori.srbroken') }catch(_){} render(); toast('已重新启用按住说话') }
+  else if(a === 'rmon' || a === 'rmam'){
+    const k = a === 'rmon' ? 'on' : 'morning', on = !rmOpt()[k];
+    (on ? askNotif() : Promise.resolve(true)).then(ok => {
+      setRm({ [k]:on && ok }); render();
+      if(on && ok) toast(k === 'on' ? '已打开日程提醒' : `每天 ${rmOpt().mt} 推送穿搭`);
+    });
+  }
+  else if(a === 'rmlead'){ setRm({ lead:+b.dataset.v }); render() }
+  else if(a === 'rmmt'){ setRm({ mt:b.dataset.v }); render() }
+  else if(a === 'rmall'){ setRm({ allday:!rmOpt().allday }); render() }
+  else if(a === 'rmperm') askNotif().then(() => { syncReminders(); render() });
+  else if(a === 'rmexact') nat('LocalNotifications', 'changeExactNotificationSetting').catch(() => {}).then(() => syncReminders());
+  else if(a === 'upd') checkUpdate();
   else if(a === 'sens'){ settings.sens = +b.dataset.v; LS.set(K.set, settings); setOn(b, true); toast('已保存') }
   else if(a === 'export'){
-    const blob = new Blob([JSON.stringify({ app:'hiyori', v:2, exported:new Date().toISOString(), settings, records, events }, null, 1)], { type:'application/json' });
+    const json = JSON.stringify({ app:'hiyori', v:2, exported:new Date().toISOString(), settings, records, events }, null, 1);
+    if(NATIVE){ exportNative(json, `日和备份-${todayStr()}.json`); return }
+    const blob = new Blob([json], { type:'application/json' });
     const el = document.createElement('a'); el.href = URL.createObjectURL(blob); el.download = `日和备份-${todayStr()}.json`;
     document.body.appendChild(el); el.click(); el.remove(); setTimeout(() => URL.revokeObjectURL(el.href), 5000);
   }
@@ -1349,6 +1583,7 @@ document.addEventListener('click', e => {
     if(Date.now() - wipeArm > 4000){ wipeArm = Date.now(); b.textContent = '再点一次确认清空'; setTimeout(() => { if(b.isConnected) b.textContent = '清空所有数据' }, 4000); return }
     records = {}; events = {}; settings = { city:null, sens:0 }; wx = { key:'', fetchedAt:0, days:{}, current:null };
     Object.values(K).forEach(k => { try{ localStorage.removeItem(k) }catch(e){} });
+    syncReminders();
     wipeArm = 0; state.tab = 'day'; state.date = todayStr(); render(); toast('已清空');
   }
 });
@@ -1420,7 +1655,8 @@ document.addEventListener('visibilitychange', () => {
 
 render();
 fetchWeather(false);
-if('serviceWorker' in navigator && window.isSecureContext && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+if(!NATIVE && 'serviceWorker' in navigator && window.isSecureContext && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+initNative();
 }
 </script>
 </body>
