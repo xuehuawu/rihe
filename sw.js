@@ -1,5 +1,5 @@
 // 日和：离线缓存。应用本身先走网络（方便更新），断网时用缓存；天气接口不缓存。
-const CACHE = 'hiyori-v2';
+const CACHE = 'hiyori-v3';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './icon-maskable.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
@@ -16,7 +16,8 @@ self.addEventListener('fetch', e => {
   const u = new URL(e.request.url);
   if (e.request.method !== 'GET' || u.origin !== location.origin) return;
   e.respondWith(
-    fetch(e.request)
+    // no-cache：每次都向服务器确认有没有新版本，避免浏览器缓存让手机一直停在旧版
+    fetch(e.request, { cache: 'no-cache' })
       .then(r => { const copy = r.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); return r; })
       .catch(() => caches.match(e.request).then(r => r || caches.match('./index.html')))
   );

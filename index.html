@@ -228,6 +228,11 @@ ul.tips li::before{content:"";position:absolute;left:2px;top:.62em;width:6px;hei
 .panel h3{font-size:18px;margin:0 0 4px}
 .panel .ta{margin-top:12px}
 .hint{font-size:12.5px;color:var(--mute);margin:8px 2px 0}
+.why2{margin:12px 0 0;padding:10px 14px;border-radius:14px;background:var(--butter-s);font-size:13.5px;line-height:1.55}
+.ime{display:grid;gap:2px;margin-top:10px;padding:10px 14px;border-radius:14px;background:var(--peach-s);font-size:13.5px;line-height:1.5}
+.ime span{color:var(--mute)}
+.vt{margin-top:12px;padding:12px 14px;border-radius:14px;background:var(--bg)}
+.vt li{font-size:13.5px}
 .pitems{display:grid;gap:10px;margin-top:14px}
 .pit{display:grid;grid-template-columns:minmax(0,1fr) 40px;gap:8px;padding:12px;border-radius:16px;background:var(--bg)}
 .pit .f2{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:8px;margin-top:8px}
@@ -905,11 +910,35 @@ function evRows(d){
     <button class="evb" data-act="evedit" data-d="${d}" data-id="${e.id}"><span class="et${e.t ? '' : ' all'}">${e.t || '全天'}</span><span class="ex">${esc(e.x)}</span></button></li>`).join('')}</ul>`;
 }
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-let srBroken = false;
+/* 网页语音识别失败过（比如安卓连不上 Google 语音服务）就记住，改用输入法语音 */
+let srBroken = LS.get('hiyori.srbroken', null);
+function markBroken(e){ srBroken = { e, t:Date.now() }; LS.set('hiyori.srbroken', srBroken) }
+function browserName(){
+  const u = navigator.userAgent;
+  return [[/MicroMessenger/,'微信内置浏览器'],[/HuaweiBrowser|HBPC/,'华为浏览器'],[/MiuiBrowser|XiaoMi\//,'小米浏览器'],[/HeyTapBrowser|OppoBrowser/,'OPPO 浏览器'],
+    [/VivoBrowser/,'vivo 浏览器'],[/UCBrowser/,'UC 浏览器'],[/MQQBrowser|QQBrowser/,'QQ 浏览器'],[/Quark/,'夸克'],[/SamsungBrowser/,'三星浏览器'],[/EdgA|Edg\//,'Edge'],
+    [/Firefox/,'Firefox'],[/Chrome/,'Chrome'],[/Safari/,'Safari']].find(([re]) => re.test(u))?.[1] || '未知浏览器';
+}
+const PERM_HELP = '日和是网页应用，麦克风权限挂在浏览器名下，所以系统设置里找不到「日和」。请检查两处：1. 手机「设置 → 应用 → ' + browserName() + ' → 权限 → 麦克风」设为允许；2. 浏览器里「设置 → 网站设置 → 麦克风」，确认 xuehuawu.github.io 没有被屏蔽。';
+function srAdvice(e){
+  return {
+    'not-allowed': PERM_HELP,
+    'network': '连不上语音识别服务。安卓上的网页语音识别要用 Google 的服务，国内网络一般连不上。请改用输入法自带的语音输入。',
+    'service-not-allowed': `${browserName()}关闭了网页语音识别（很多手机自带浏览器都这样）。可以换 Chrome 试试，或用输入法自带的语音输入。`,
+    'language-not-supported': '这台手机的语音服务不支持中文识别，请用输入法自带的语音输入。',
+    'audio-capture': '没检测到麦克风，或麦克风正被别的应用占用。',
+    'no-speech': '没听到声音，靠近一点再说一次。',
+  }[e] || '语音识别出错了，请用输入法自带的语音输入。';
+}
+async function askMic(){
+  if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return 'unsupported';
+  try{ const s = await navigator.mediaDevices.getUserMedia({ audio:true }); s.getTracks().forEach(t => t.stop()); return 'granted' }
+  catch(e){ return e.name === 'NotAllowedError' || e.name === 'SecurityError' ? 'denied' : 'error' }
+}
 function evBar(d){
   const voice = SR && !srBroken
     ? `<button class="talk" data-talk="${d}">${ICON.mic}按住 说话</button>`
-    : `<button class="talk" data-act="evadd" data-d="${d}">${ICON.mic}说一句或写下日程</button>`;
+    : `<button class="talk" data-act="evadd" data-d="${d}" data-ime="1">${ICON.mic}语音输入</button>`;
   return `<div class="evbar">${voice}<button class="chip kb" data-act="evadd" data-d="${d}" aria-label="打字添加日程">${ICON.plus}</button></div>`;
 }
 function evCard(d){
@@ -1028,7 +1057,11 @@ function viewSet(){
     <div class="seg">${[['-1','怕冷'],['0','适中'],['1','怕热']].map(([v, n]) => `<button class="${String(settings.sens) === v ? 'on' : ''}" data-act="sens" data-v="${v}">${n}</button>`).join('')}</div>
   </section>
   <section class="card"><h2>语音添加日程</h2>
-    <p class="sub">${SR ? '在日历或今日页「按住 说话」，松开后自动识别成日程，确认后保存。' : '当前浏览器不支持网页内语音识别。'}如果按住说话没反应，点旁边的 ＋，用输入法自带的语音输入说出来，效果一样。</p>
+    <p class="sub">${!SR ? `${browserName()}不支持网页内语音识别，点「语音输入」后用输入法自带的语音输入，效果一样。`
+      : srBroken ? `上次按住说话没成功（${esc(srBroken.e)}），现在会直接打开输入框，用输入法的语音输入。`
+      : '在日历或今日页「按住 说话」，松开后自动识别成日程，确认后保存。'}</p>
+    <div class="chips"><button class="chip" data-act="vtest">${ICON.mic}检测语音识别</button>${srBroken ? '<button class="chip" data-act="srreset">重新启用按住说话</button>' : ''}</div>
+    <ul class="tips vt" id="vtest" hidden></ul>
     <ul class="tips"><li>可以一次说好几件：“明天下午三点开会，周五晚上和朋友吃饭”。</li><li>能听懂：今天/明天/后天、周几、下周几、几号、几月几号、几天后、上午/下午/晚上几点。</li></ul>
   </section>
   <section class="card"><h2>数据</h2><p class="sub">所有记录只保存在这部手机的浏览器里，不会上传。换手机或清理浏览器数据前，记得先导出备份。</p>
@@ -1061,11 +1094,40 @@ function setCity(city){
   fetchWeather(true);
 }
 
+/* ---------- 语音检测：一步步查出按住说话为什么不行 ---------- */
+let vtBusy = false;
+async function voiceTest(){
+  const el = document.getElementById('vtest'); if(!el || vtBusy) return;
+  vtBusy = true; el.hidden = false;
+  const lines = [], show = () => { el.innerHTML = lines.map(l => `<li>${l}</li>`).join('') }, add = s => { lines.push(s); show() };
+  add(`浏览器：${esc(browserName())}${window.matchMedia('(display-mode: standalone)').matches ? '（桌面图标打开）' : ''}`);
+  if(!SR){ add('这个浏览器没有网页语音识别功能。<b>请用输入法的语音输入</b>：点「语音输入」，再点键盘上的麦克风。'); vtBusy = false; return }
+  add('支持网页语音识别');
+  try{ const p = await navigator.permissions.query({ name:'microphone' }); add('麦克风权限：' + ({ granted:'已允许', denied:'已拒绝', prompt:'还没授权' }[p.state] || p.state)) }catch(e){}
+  const mic = await askMic();
+  if(mic === 'denied'){ add('<b>麦克风被拒绝。</b>' + esc(PERM_HELP)); vtBusy = false; return }
+  if(mic === 'granted') add('麦克风可以正常使用');
+  add('<b>现在请说一句话</b>，比如“明天下午三点开会”…');
+  let got = '', err = '';
+  try{
+    const r = new SR(); r.lang = 'zh-CN'; r.interimResults = false; r.continuous = false;
+    r.onresult = ev => { got = ev.results[0][0].transcript };
+    r.onerror = ev => { err = ev.error };
+    r.onend = () => {
+      lines.pop();
+      if(got){ add(`<b>识别成功：</b>“${esc(got)}”。按住说话可以用了。`); srBroken = null; try{ localStorage.removeItem('hiyori.srbroken') }catch(_){} }
+      else { add(`<b>识别失败</b>（${esc(err || 'no-speech')}）：${esc(srAdvice(err || 'no-speech'))}`); if(err && err !== 'no-speech' && err !== 'aborted') markBroken(err) }
+      vtBusy = false;
+    };
+    r.start(); setTimeout(() => { try{ r.stop() }catch(_){} }, 7000);
+  }catch(e){ add('<b>语音识别启动失败。</b>请用输入法的语音输入。'); markBroken('start-failed'); vtBusy = false }
+}
+
 /* ---------- 日程弹层 ---------- */
-function openAdd(d, text){
-  state.sheet = { mode:'add', date:d, text:text || '', items:text ? parseSchedule(text, todayStr(), d) : [] };
+function openAdd(d, text, why){
+  state.sheet = { mode:'add', date:d, text:text || '', why:why || '', items:text ? parseSchedule(text, todayStr(), d) : [] };
   renderSheet();
-  if(!text) setTimeout(() => { const ta = document.getElementById('evText'); if(ta) ta.focus() }, 260);
+  if(!text){ const ta = document.getElementById('evText'); if(ta) ta.focus() }
 }
 function openEdit(d, id){
   const e = findEv(d, id); if(!e) return;
@@ -1090,7 +1152,9 @@ function renderSheet(){
   if(s.mode === 'add'){
     body = `<h3>添加日程</h3><p class="sub">默认记在 ${mdw(s.date)}；说了日期就按你说的来。</p>
       <textarea id="evText" class="ta" rows="3" placeholder="例如：明天下午三点和小王开会，周五晚上去健身">${esc(s.text)}</textarea>
-      <p class="hint">${SR && !srBroken ? '可以直接打字，也可以按住下面的按钮说话。' : '点输入法键盘上的麦克风，就能用语音输入。'}</p>
+      ${s.why ? `<p class="why2">${esc(s.why)}</p>` : ''}
+      ${SR && !srBroken ? '<p class="hint">可以直接打字，也可以按住下面的按钮说话。</p>'
+        : `<div class="ime"><b>用输入法的语音输入</b><span>键盘弹出后，点键盘上的麦克风（有的输入法是长按空格）说出日程，说完下面会自动拆成一条条日程。</span></div>`}
       ${SR && !srBroken ? `<div class="evbar"><button class="talk" data-talk="${s.date}" data-insheet="1">${ICON.mic}按住 说话</button></div>` : ''}
       <div class="pitems" id="pitems">${pItems()}</div>
       <div class="sheetbtns"><button class="chip" data-act="sheetclose">取消</button><button class="btn" id="addBtn" data-act="padd" ${s.items.length ? '' : 'disabled'}>${addBtnText()}</button></div>`;
@@ -1125,7 +1189,7 @@ function startTalk(btn, e){
     rec.onerror = ev => { recErr = ev.error };
     rec.onend = () => endTalk();
     rec.start();
-  }catch(err){ rec = null; toast('语音识别启动失败，请用输入法的语音输入'); srBroken = true; return }
+  }catch(err){ rec = null; markBroken('start-failed'); openAdd(recDate, '', '语音识别启动失败，已改用输入法的语音输入。'); return }
   talkUpdate(); talkShow(true);
 }
 function endTalk(){
@@ -1136,8 +1200,16 @@ function endTalk(){
   if(recCancel) return;
   if(!text){
     if(Date.now() - recT0 < 500 && !recErr){ toast('按住按钮说话，说完松开'); return }
-    toast(srMsg(recErr || 'no-speech'));
-    if(['service-not-allowed','network','not-allowed'].includes(recErr)){ srBroken = true; openAdd(recDate) }
+    const err = recErr || 'no-speech', d = recDate;
+    if(err === 'not-allowed'){
+      /* 先用麦克风接口把浏览器的权限弹窗叫出来；允许了就让用户再按一次 */
+      askMic().then(p => {
+        if(p === 'granted') toast('已经拿到麦克风权限，请再按住说一次');
+        else { markBroken('not-allowed'); openAdd(d, '', PERM_HELP + ' 现在可以先用输入法的语音输入。') }
+      });
+    } else if(['service-not-allowed','network','language-not-supported'].includes(err)){
+      markBroken(err); openAdd(d, '', srAdvice(err) + ' 以后会直接打开输入框，可在「设置」里重新检测。');
+    } else toast(srMsg(err));
     return;
   }
   if(state.sheet && state.sheet.mode === 'add'){
@@ -1265,6 +1337,8 @@ document.addEventListener('click', e => {
       p => setCity({ name:'当前位置', admin:'', lat:+p.coords.latitude.toFixed(3), lon:+p.coords.longitude.toFixed(3) }),
       () => toast('没能获取定位，请直接搜索城市'), { timeout:10000, maximumAge:3600e3 });
   }
+  else if(a === 'vtest') voiceTest();
+  else if(a === 'srreset'){ srBroken = null; try{ localStorage.removeItem('hiyori.srbroken') }catch(_){} render(); toast('已重新启用按住说话') }
   else if(a === 'sens'){ settings.sens = +b.dataset.v; LS.set(K.set, settings); setOn(b, true); toast('已保存') }
   else if(a === 'export'){
     const blob = new Blob([JSON.stringify({ app:'hiyori', v:2, exported:new Date().toISOString(), settings, records, events }, null, 1)], { type:'application/json' });
