@@ -182,6 +182,13 @@ ul.tips{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 ul.tips li{position:relative;padding-left:16px;font-size:14.5px;line-height:1.55}
 ul.tips li::before{content:"";position:absolute;left:2px;top:.62em;width:6px;height:6px;border-radius:50%;background:var(--peach)}
 .adj{font-size:12.5px;color:var(--mute);margin:-6px 0 12px}
+.life{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.lt{padding:10px 12px;border-radius:14px;background:var(--bg)}
+.lt div{display:flex;align-items:baseline;justify-content:space-between;gap:6px}
+.lt span{font-size:12.5px;color:var(--mute)}
+.lt b{font-size:15px}
+.lt.g b{color:#5E9E74}.lt.y b{color:#C8913A}.lt.r b{color:#D0705A}
+.lt p{font-size:12.5px;line-height:1.45;color:var(--mute);margin:4px 0 0}
 .fb{margin-top:14px;padding:12px 14px;border-radius:16px;background:var(--bg);font-size:14.5px}
 .fb .chips{margin-top:8px}
 .fb.done{display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--mute);font-size:13.5px}
@@ -678,7 +685,7 @@ function evOf(d){
   return list.sort((a, b) => (a.t || '').localeCompare(b.t || ''));
 }
 const evOpen = d => evOf(d).filter(e => !e.done).length;
-function saveEv(){ for(const k in events) if(!events[k].length) delete events[k]; repCache = null; LS.set(K.ev, events); syncReminders() }
+function saveEv(){ for(const k in events) if(!events[k].length) delete events[k]; repCache = null; LS.set(K.ev, events); syncReminders(); setTimeout(scanTrips, 300) }
 function addEv(d, t, x, o){
   o = o || {};
   const ev = { id:Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t:t || '', x, done:false };
@@ -720,7 +727,7 @@ async function fetchWeather(force){
   if(wx.key !== key) wx = { key, fetchedAt:0, days:{}, current:null };
   if(!force && Date.now() - wx.fetchedAt < 2 * 3600e3) return;
   wxBusy = true; wxErr = ''; setSpin(true);
-  const daily = 'weather_code,temperature_2m_max,temperature_2m_min,apparent_temperature_max,apparent_temperature_min,precipitation_probability_max,precipitation_sum,wind_speed_10m_max,uv_index_max';
+  const daily = 'weather_code,temperature_2m_max,temperature_2m_min,apparent_temperature_max,apparent_temperature_min,precipitation_probability_max,precipitation_sum,wind_speed_10m_max,uv_index_max,sunshine_duration,relative_humidity_2m_mean';
   const url = `https://api.open-meteo.com/v1/forecast?latitude=${c.lat}&longitude=${c.lon}&timezone=auto&past_days=31&forecast_days=16&daily=${daily}&hourly=temperature_2m,apparent_temperature,precipitation_probability&current=temperature_2m,apparent_temperature,weather_code,wind_speed_10m`;
   try{
     const res = await fetch(url);
@@ -729,7 +736,8 @@ async function fetchWeather(force){
     D.time.forEach((t, i) => {
       if(D.temperature_2m_max[i] == null) return;
       wx.days[t] = { tmax:n(D.temperature_2m_max[i]), tmin:n(D.temperature_2m_min[i]), fmax:n(D.apparent_temperature_max[i]), fmin:n(D.apparent_temperature_min[i]),
-        code:D.weather_code[i], pp:D.precipitation_probability_max[i], ps:n(D.precipitation_sum[i]), wind:n(D.wind_speed_10m_max[i]), uv:n(D.uv_index_max[i]) };
+        code:D.weather_code[i], pp:D.precipitation_probability_max[i], ps:n(D.precipitation_sum[i]), wind:n(D.wind_speed_10m_max[i]), uv:n(D.uv_index_max[i]),
+        sun:D.sunshine_duration && D.sunshine_duration[i] != null ? n(D.sunshine_duration[i] / 3600) : null, hum:D.relative_humidity_2m_mean ? D.relative_humidity_2m_mean[i] : null };
     });
     const H = j.hourly;
     if(H && H.time) H.time.forEach((t, i) => {
@@ -746,11 +754,110 @@ async function fetchWeather(force){
     for(const k in records) if(wx.days[k] && !records[k].manualW) records[k].w = wx.days[k];
     LS.set(K.wx, wx); LS.set(K.rec, records);
     syncReminders();
+    fetchAir(c); scanTrips();
   }catch(e){
     wxErr = navigator.onLine === false ? '现在没有网络，可以先手动填写温度。' : '天气获取失败，稍后点右上角重试，或手动填写。';
   }
   wxBusy = false;
   if(state.tab !== 'set' && !state.sheet) render(); else setSpin(false);
+}
+/* 空气质量（PM2.5 白天平均，按国标分级）和花粉（只有欧洲有数据） */
+async function fetchAir(c){
+  try{
+    const r = await fetch(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${c.lat}&longitude=${c.lon}&timezone=auto&forecast_days=5&hourly=pm2_5,grass_pollen,birch_pollen,ragweed_pollen`);
+    if(!r.ok) return;
+    const H = (await r.json()).hourly, acc = {};
+    H.time.forEach((t, i) => {
+      const d = t.slice(0, 10), hr = +t.slice(11, 13); if(hr < 7 || hr > 22) return;
+      const a = acc[d] = acc[d] || { s:0, n:0, pol:0 };
+      if(H.pm2_5[i] != null){ a.s += H.pm2_5[i]; a.n++ }
+      a.pol = Math.max(a.pol, H.grass_pollen[i] || 0, H.birch_pollen[i] || 0, H.ragweed_pollen[i] || 0);
+    });
+    for(const d in acc){ const a = acc[d]; if(wx.days[d] && a.n){ wx.days[d].pm = Math.round(a.s / a.n); if(a.pol) wx.days[d].pol = Math.round(a.pol) } }
+    LS.set(K.wx, wx);
+    if(state.tab === 'day' && !state.sheet) renderRecs();
+  }catch(e){}
+}
+/* ---------- 生活提示：空气、晾晒、洗车、紫外线、温差、花粉 ---------- */
+function lifeTips(c){
+  const d = c.d, w = c.w; if(!w || c.past || w.manual) return [];
+  const out = [], wet = x => x && (wkind(x.code) === 'rain' || wkind(x.code) === 'snow' || (x.pp ?? 0) >= 50 || (x.ps ?? 0) >= 2);
+  if(w.pm != null){
+    const lv = [[35, '优', '空气不错，适合开窗通风', 'g'], [75, '良', '空气还行，敏感人群少在外面跑步', 'g'], [115, '轻度污染', '出门可以戴口罩，少开窗', 'y'], [150, '中度污染', '尽量少出门，出门戴口罩', 'r'], [999, '重度污染', '待在室内，开空气净化器', 'r']].find(x => w.pm <= x[0]);
+    out.push({ k:'空气', v:lv[1], s:`PM2.5 约 ${w.pm}，${lv[2]}`, c:lv[3] });
+  }
+  if(c.rain || c.snow) out.push({ k:'晾晒', v:'不宜', s:'有雨雪，衣服晾在室内或用烘干', c:'r' });
+  else {
+    const sun = w.sun ?? (wkind(w.code) === 'sun' ? 7 : 3), hum = w.hum ?? 60;
+    const good = sun >= 6 && hum < 65, ok = sun >= 3 && hum < 80;
+    out.push({ k:'晾晒', v:good ? '很适合' : ok ? '适合' : '一般', s:good ? `日照 ${Math.round(sun)} 小时，被子也可以拿出来晒` : ok ? '中午前晾出去，傍晚前收' : '干得慢，厚衣服先别洗', c:good || ok ? 'g' : 'y' });
+  }
+  const next = [1, 2].map(i => getW(addDays(d, i)));
+  const rainSoon = wet(w) ? 0 : next.findIndex(wet);
+  out.push(wet(w) ? { k:'洗车', v:'不宜', s:'今天有雨', c:'r' } : rainSoon >= 0 ? { k:'洗车', v:'不宜', s:`${rainSoon === 0 ? '明天' : '后天'}有雨，洗了白洗`, c:'y' } : { k:'洗车', v:'适宜', s:'接下来两天都没雨', c:'g' });
+  if((w.uv ?? 0) >= 3) out.push({ k:'紫外线', v:w.uv >= 8 ? '很强' : w.uv >= 6 ? '强' : '中等', s:w.uv >= 6 ? '涂防晒，戴帽子或打伞' : '长时间在外记得防晒', c:w.uv >= 6 ? 'r' : 'y' });
+  const prev = getW(addDays(d, -1)), drop = prev ? feel(prev) - feel(w) : 0;
+  if(w.tmax - w.tmin >= 10 || drop >= 5) out.push({ k:'感冒', v:'易发', s:drop >= 5 ? `比昨天冷了约 ${Math.round(drop)}°，及时加衣` : `早晚温差 ${Math.round(w.tmax - w.tmin)}°，带件外套`, c:'y' });
+  if(w.pol >= 20) out.push({ k:'花粉', v:w.pol >= 80 ? '很多' : '较多', s:'过敏的话戴口罩，回家洗脸换衣', c:w.pol >= 80 ? 'r' : 'y' });
+  return out;
+}
+function lifeCard(c){
+  const l = lifeTips(c); if(!l.length) return '';
+  return `<section class="card"><h2>生活提示</h2><div class="life">${l.map(x => `<div class="lt ${x.c}"><div><span>${x.k}</span><b>${x.v}</b></div><p>${esc(x.s)}</p></div>`).join('')}</div></section>`;
+}
+
+/* ---------- 出差模式：日程里有"去北京出差"这类说法，就查目的地的天气 ---------- */
+let places = LS.get('hiyori.places', {}), tripWx = LS.get('hiyori.tripwx', {}), tripBusy = false;
+const TRIP_RE = /出差|旅行|旅游|航班|飞机|高铁|火车|动车|自驾/;
+function tripDest(x){
+  const m = String(x).match(/(?:飞往|前往|去|到|飞|回)([\u4e00-\u9fa5]{2,6}?)(?=出差|旅行|旅游|玩|开会|见|参加|看|过|拜访|办事|$)/);
+  return m ? m[1].replace(/[市省]$/, '') : null;
+}
+const nearHome = p => settings.city && Math.abs(p.lat - settings.city.lat) < .35 && Math.abs(p.lon - settings.city.lon) < .35;
+function tripOf(d){
+  for(const e of evOf(d)){
+    if(e.done) continue;
+    const n = tripDest(e.x), p = n && places[n];
+    if(p && p.lat != null && (TRIP_RE.test(e.x) || p.pop >= 100000) && !nearHome(p)) return { e, n, p };
+  }
+  return null;
+}
+async function scanTrips(){
+  if(tripBusy) return; tripBusy = true;
+  const t = todayStr(), names = new Set();
+  for(let i = 0; i < 16; i++) for(const e of evOf(addDays(t, i))){ const n = !e.done && tripDest(e.x); if(n) names.add(n) }
+  let changed = false;
+  for(const n of names){
+    try{
+      if(!(n in places)){
+        const j = await (await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(n)}&count=5&language=zh&format=json`)).json();
+        const c = (j.results || []).find(x => /^(PPL|ADM)/.test(x.feature_code || ''));
+        places[n] = c ? { name:c.name, admin:c.admin1 || '', lat:c.latitude, lon:c.longitude, pop:c.population || 0 } : {};
+        changed = true;
+      }
+      const p = places[n]; if(p.lat == null || nearHome(p)) continue;
+      const tw = tripWx[n]; if(tw && Date.now() - tw.at < 3 * 3600e3) continue;
+      const r = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&timezone=auto&forecast_days=16&daily=weather_code,temperature_2m_max,temperature_2m_min,apparent_temperature_max,apparent_temperature_min,precipitation_probability_max,precipitation_sum,wind_speed_10m_max,uv_index_max`);
+      if(!r.ok) continue;
+      const D = (await r.json()).daily, days = {};
+      D.time.forEach((d, i) => { if(D.temperature_2m_max[i] != null) days[d] = { tmax:D.temperature_2m_max[i], tmin:D.temperature_2m_min[i], fmax:D.apparent_temperature_max[i], fmin:D.apparent_temperature_min[i], code:D.weather_code[i], pp:D.precipitation_probability_max[i], ps:D.precipitation_sum[i], wind:D.wind_speed_10m_max[i], uv:D.uv_index_max[i] } });
+      tripWx[n] = { at:Date.now(), days }; changed = true;
+    }catch(e){}
+  }
+  for(const n in tripWx) if(!names.has(n)) delete tripWx[n];
+  tripBusy = false;
+  if(changed){ LS.set('hiyori.places', places); LS.set('hiyori.tripwx', tripWx); if(state.tab === 'day' && !state.sheet) renderRecs() }
+}
+function tripCard(c){
+  const tr = tripOf(c.d), w = tr && tripWx[tr.n] && tripWx[tr.n].days[c.d];
+  if(!w) return '';
+  const k = wkind(w.code), rain = k === 'rain' || (w.pp ?? 0) >= 55 || (w.ps ?? 0) >= 3;
+  const o = outfit(Object.assign({}, c, { w, hasW:true, k, rain, snow:k === 'snow', T:feel(w), out:outdoorScore(w, rain) }));
+  const diff = c.w ? Math.round(feel(w) - feel(c.w)) : 0;
+  return `<section class="card trip"><h2>出差模式<span class="sub">${esc(tr.p.name)}${tr.p.admin && !tr.p.admin.startsWith(tr.p.name) ? ' · ' + esc(tr.p.admin) : ''}</span></h2>
+    <p class="sub" style="margin-top:6px">日程「${esc(tr.e.x)}」</p>
+    <div class="band"><b>${WCODE[w.code] || ''} ${Math.round(w.tmin)}°~${Math.round(w.tmax)}°</b><span>${Math.abs(diff) >= 2 ? `比这里${diff < 0 ? '冷' : '热'} ${Math.abs(diff)}°，` : '和这里差不多，'}那边${o.b.n}</span></div>
+    <ul class="tips"><li>那边穿：${esc(o.items.map(x => x.n).join('、'))}</li>${rain ? '<li>那边有雨，行李里放把伞。</li>' : ''}${Math.abs(diff) >= 6 ? `<li>温差大，出发时穿${diff < 0 ? '厚一点，或把厚外套随身带着' : '薄一点，外套放包里'}。</li>` : ''}</ul></section>`;
 }
 function setSpin(on){ const b = document.querySelector('[data-act=refresh].ib'); if(b) b.classList.toggle('spin', on) }
 
@@ -1202,6 +1309,7 @@ function renderRecs(){
       ${o.adj.length ? `<p class="adj">已考虑：${o.adj.join('、')}</p>` : ''}
       <div class="items">${o.items.map(x => `<div class="it">${garment(x.g, x.col)}<span>${x.n}</span></div>`).join('')}</div>
       <ul class="tips">${o.tips.map(x => `<li>${esc(x)}</li>`).join('')}</ul>${fbCard(c)}</section>`;
+    h += tripCard(c) + lifeCard(c);
   } else {
     h += `<section class="card"><h2>穿搭建议</h2><p class="sub" style="margin-top:6px">有了这天的温度，才能给出穿搭建议。设置城市或手动填写一下吧。</p></section>`;
   }
@@ -2042,6 +2150,7 @@ document.addEventListener('visibilitychange', () => {
 
 render();
 fetchWeather(false);
+scanTrips();
 if(!NATIVE && 'serviceWorker' in navigator && window.isSecureContext && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 initNative();
 }
