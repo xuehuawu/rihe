@@ -281,6 +281,56 @@ ul.tips li::before{content:"";position:absolute;left:2px;top:.62em;width:6px;hei
 .ef .f2{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:8px}
 .sheetbtns{display:flex;gap:8px;margin-top:16px}
 .sheetbtns .btn{flex:1}
+/* 语音/文字添加：识别结果卡片和大麦克风 */
+.panel .ta{width:100%;min-height:86px;border-radius:18px;border:0;background:var(--bg);padding:14px 16px;font-size:16px;line-height:1.55;resize:none}
+.panel .ta:focus{outline:2px solid var(--peach-s)}
+.vlist{display:grid;gap:8px;margin-top:14px}
+.vlist .lbl{font-size:12.5px;color:var(--mute);margin:0 2px}
+.vcard{display:flex;align-items:center;gap:4px;padding:4px 4px 4px 0;border-radius:16px;background:var(--bg);overflow:hidden}
+.vcard::before{content:"";align-self:stretch;width:4px;border-radius:4px;background:var(--peach);margin-right:10px}
+.vcard .vb{flex:1;min-width:0;text-align:left;padding:10px 0}
+.vcard .vb b{display:block;font-size:16px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vcard .vb span{display:block;font-size:13px;color:var(--mute);margin-top:2px}
+.vcard .vb em{font-style:normal;color:var(--peach-t)}
+.vcard button.ic{width:40px;height:40px;display:grid;place-items:center;border-radius:12px;color:var(--mute);flex:none}
+.vmic{display:flex;flex-direction:column;align-items:center;gap:8px;margin:18px 0 4px}
+.vmic .mic{width:72px;height:72px;border-radius:50%;display:grid;place-items:center;background:var(--peach);color:#fff;box-shadow:0 6px 18px rgba(242,168,139,.45);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.vmic .mic svg{width:30px;height:30px}
+.vmic .mic.hold{transform:scale(1.08);box-shadow:0 0 0 10px var(--peach-s),0 6px 18px rgba(242,168,139,.45)}
+.vmic span{font-size:13px;color:var(--mute)}
+/* 新建/编辑日程页 */
+#page .pg{position:fixed;inset:0;z-index:35;background:var(--bg);overflow:auto;animation:pgin .26s cubic-bezier(.2,.8,.2,1);padding-bottom:calc(env(safe-area-inset-bottom) + 24px)}
+@keyframes pgin{from{transform:translateY(100%)}}
+.pgh{position:sticky;top:0;z-index:2;display:grid;grid-template-columns:72px 1fr 72px;align-items:center;padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;background:var(--bg)}
+.pgh b{text-align:center;font-size:17px}
+.pgb{height:40px;border-radius:999px;font-size:15.5px;color:var(--mute)}
+.pgb.pri{background:var(--peach);color:#fff;font-weight:600}
+.pgc{width:min(560px,100%);margin:0 auto;padding:4px 14px 0;display:grid;gap:12px}
+.fc{background:var(--card);border-radius:20px;padding:14px 16px;box-shadow:var(--shadow)}
+.fx{width:100%;border:0;background:none;font-size:20px;font-weight:600;padding:4px 0 10px}
+.fx:focus{outline:none}
+.fx::placeholder{color:var(--mute);font-weight:400}
+.fc .chips.quick{margin-top:2px;gap:6px}
+.fh{font-size:13px;color:var(--mute);margin-bottom:10px}
+.fr{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:50px;border-top:1px solid var(--line)}
+.fr:first-child{border-top:0}
+.fr > span:first-child{font-size:15.5px;flex:none}
+.fv{display:flex;align-items:center;justify-content:flex-end;gap:8px;min-width:0;text-align:right}
+.fv small{font-size:12px;color:var(--mute)}
+.fv input{border:0;background:var(--bg);border-radius:10px;height:38px;padding:0 10px;font-size:15.5px;color:var(--ink);min-width:0}
+.fv i{font-style:normal;color:var(--mute);font-size:14px}
+.sw{position:relative;width:50px;height:30px;border-radius:30px;background:var(--line);transition:background .2s;flex:none}
+.sw::after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:transform .2s}
+.sw.on{background:var(--peach)}
+.sw.on::after{transform:translateX(20px)}
+.wdp{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin-top:12px}
+.wdp button{aspect-ratio:1;max-height:44px;border-radius:50%;background:var(--bg);font-size:14.5px}
+.wdp button.on{background:var(--peach);color:#fff;font-weight:600}
+.fsum{font-size:13px;color:var(--peach-t);margin:12px 2px 0}
+.fc textarea{width:100%;border:0;background:none;font-size:15.5px;line-height:1.5;resize:none;min-height:60px}
+.fc textarea:focus{outline:none}
+.fdel{display:grid;gap:8px}
+.fdel button{height:48px;border-radius:16px;background:var(--card);color:#C0574A;font-size:15.5px;box-shadow:var(--shadow)}
 @keyframes up{from{transform:translate(-50%,40px);opacity:0}to{transform:translate(-50%,0);opacity:1}}
 @keyframes fade{from{opacity:0}}
 
@@ -313,6 +363,7 @@ nav.tabs button.on{background:var(--peach-s);color:var(--ink);font-weight:600}
   <button data-tab="set"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h9M18 7h2M4 17h3M12 17h8"/><circle cx="15.5" cy="7" r="2.3"/><circle cx="9.5" cy="17" r="2.3"/></svg>设置</button>
 </nav>
 <div id="sheet"></div>
+<div id="page"></div>
 <div id="talk" aria-live="polite"><div class="bub"><div class="wave"><i></i><i></i><i></i><i></i><i></i></div><div id="talkText">正在听…</div></div><div class="tip" id="talkTip">松开 识别 · 上滑 取消</div></div>
 <div id="toast" role="status" aria-live="polite"></div>
 <script>
@@ -664,15 +715,18 @@ function repList(){
   if(!repCache){ repCache = []; for(const d in events) for(const e of events[d]) if(e.rep) repCache.push({ d, e }) }
   return repCache;
 }
+/* e.wds：每周/每两周里具体是哪几天（0=周日…6=周六），不写就是开始那天的星期 */
+const monOf = s => { const x = parse(s); x.setDate(x.getDate() - (x.getDay() + 6) % 7); return x };
 function occurs(d0, e, d){
   if(d < d0 || (e.until && d > e.until) || (e.sk && e.sk[d])) return false;
-  if(d === d0) return true;
-  const a = parse(d0), b = parse(d);
+  const a = parse(d0), b = parse(d), multi = (e.rep === 'w' || e.rep === '2w') && e.wds && e.wds.length;
+  if(d === d0 && !multi) return true;
   switch(e.rep){
     case 'd': return true;
     case 'wd': { const w = b.getDay(); return w >= 1 && w <= 5 }
-    case 'w': return a.getDay() === b.getDay();
-    case '2w': return a.getDay() === b.getDay() && Math.round((b - a) / 864e5) % 14 === 0;
+    case 'w': return multi ? e.wds.includes(b.getDay()) : a.getDay() === b.getDay();
+    case '2w': return multi ? e.wds.includes(b.getDay()) && Math.round((monOf(d) - monOf(d0)) / 864e5) % 14 === 0
+      : a.getDay() === b.getDay() && Math.round((b - a) / 864e5) % 14 === 0;
     case 'm': return a.getDate() === b.getDate();
     case 'y': return a.getDate() === b.getDate() && a.getMonth() === b.getMonth();
     case 'ly': { const x = lunar(d0), y = lunar(d); return !!(x && y && !y.leap && x.m === y.m && x.d === y.d) }
@@ -691,10 +745,29 @@ function saveEv(){ for(const k in events) if(!events[k].length) delete events[k]
 function addEv(d, t, x, o){
   o = o || {};
   const ev = { id:Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t:t || '', x, done:false };
-  if(o.e && t) ev.e = o.e;
-  if(o.rep) ev.rep = o.rep;
-  if(o.rem != null && o.rem !== '') ev.rem = +o.rem;
+  setEvFields(ev, Object.assign({ t:t || '' }, o));
   if(!events[d]) events[d] = []; events[d].push(ev); repCache = null;
+  return ev;
+}
+/* 按表单内容设置日程的可选字段（空的就删掉） */
+function setEvFields(ev, o){
+  ev.t = o.t || '';
+  if(o.e && ev.t && o.e > ev.t) ev.e = o.e; else delete ev.e;
+  if(o.rep) ev.rep = o.rep;   /* 删掉的单次（sk）保留 */ else { delete ev.rep; delete ev.dn; delete ev.sk }
+  if(o.rep && (o.rep === 'w' || o.rep === '2w') && o.wds && o.wds.length) ev.wds = o.wds.slice().sort(); else delete ev.wds;
+  if(o.rep && o.until) ev.until = o.until; else delete ev.until;
+  if(o.rem != null && o.rem !== '') ev.rem = +o.rem; else delete ev.rem;
+  if(o.note && o.note.trim()) ev.note = o.note.trim(); else delete ev.note;
+}
+const WDS_N = ['日', '一', '二', '三', '四', '五', '六'];
+const wdsTxt = w => w.slice().sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map(x => WDS_N[x]).join('、');
+function repTxt(rep, wds, d, until){
+  if(!rep) return '';
+  let s = rep === 'w' || rep === '2w' ? `${rep === 'w' ? '每周' : '隔周的周'}${wdsTxt(wds && wds.length ? wds : [parse(d).getDay()])}`
+    : rep === 'm' ? `每月 ${parse(d).getDate()} 日` : rep === 'y' ? `每年 ${parse(d).getMonth() + 1}月${parse(d).getDate()}日`
+    : rep === 'ly' ? (lunar(d) ? `每年农历${lunar(d).mName}${lunar(d).dName}` : '每年农历') : REP_N[rep];
+  if(rep === 'wd') s = '工作日（周一到周五）';
+  return s + (until ? `，到 ${mdw(until)} 为止` : '');
 }
 /* 找到日程本体和它存放的日期（重复日程存在第一次的日期下） */
 function evLoc(d, id){
@@ -707,8 +780,9 @@ const evTime = e => e.t ? e.t + (e.e ? '–' + e.e : '') : '';
 const remTxt = n => n == null ? '' : n < 0 ? '不提醒' : n === 0 ? '准时提醒' : n >= 1440 ? `提前 ${n / 1440} 天` : n >= 60 ? `提前 ${n / 60} 小时` : `提前 ${n} 分钟`;
 function evMeta(e){
   const a = [];
-  if(e.rep) a.push(REP_N[e.rep] + (e.rep === 'ly' && lunar(e.src || '') ? ' ' + lunar(e.src).mName + lunar(e.src).dName : ''));
+  if(e.rep) a.push(e.wds && e.wds.length ? (e.rep === 'w' ? '每周' : '隔周') + wdsTxt(e.wds) : REP_N[e.rep] + (e.rep === 'ly' && lunar(e.src || '') ? ' ' + lunar(e.src).mName + lunar(e.src).dName : ''));
   if(NATIVE && e.rem != null) a.push(remTxt(e.rem));
+  if(e.note) a.push(e.note.length > 16 ? e.note.slice(0, 16) + '…' : e.note);
   return a.join(' · ');
 }
 
@@ -1253,7 +1327,7 @@ function voiceBtn(d, inSheet){
 }
 function evBar(d){
   const voice = voiceBtn(d, false);
-  return `<div class="evbar">${voice}<button class="chip kb" data-act="evadd" data-d="${d}" aria-label="打字添加日程">${ICON.plus}</button></div>`;
+  return `<div class="evbar">${voice}<button class="chip kb" data-act="evadd" data-d="${d}" aria-label="手动添加日程">${ICON.plus}</button></div>`;
 }
 function evCard(d){
   const t = todayStr(), dl = evOf(d), n = dl.length, done = dl.filter(e => e.done).length;
@@ -1589,64 +1663,132 @@ async function voiceTest(){
   }catch(e){ add('<b>语音识别启动失败。</b>请用输入法的语音输入。'); markBroken('start-failed'); vtBusy = false }
 }
 
-/* ---------- 日程弹层 ---------- */
+/* ---------- 语音/文字添加弹层 ---------- */
 function openAdd(d, text, why){
   state.sheet = { mode:'add', date:d, text:text || '', why:why || '', items:text ? parseSchedule(text, todayStr(), d) : [] };
   renderSheet();
-  if(!text){ const ta = document.getElementById('evText'); if(ta) ta.focus() }
-}
-function openEdit(d, id){
-  const l = evLoc(d, id); if(!l) return;
-  const e = l.e;
-  delArm = 0;
-  /* date：点开的那一天；d0：日程存放的日期（重复日程是第一次的日期） */
-  state.sheet = { mode:'edit', date:d, d0:l.d0, id, x:e.x, d:e.rep ? l.d0 : d, t:e.t, e:e.e || '', rep:e.rep || '', until:e.until || '', rem:e.rem == null ? '' : String(e.rem) };
-  renderSheet();
+  if(!text && voiceKind() === 'ime'){ const ta = document.getElementById('evText'); if(ta) ta.focus() }
 }
 function closeSheet(){ state.sheet = null; document.getElementById('sheet').innerHTML = '' }
+const timeTxt = (t, e) => t ? t + (e && e > t ? '–' + e : '') : '全天';
+function itemSub(it){
+  const a = [mdw(it.d), timeTxt(it.t, it.e)], lu = lunar(it.d);
+  if(lu && (it.r === 'ly' || it.l)) a[0] += ` 农历${lu.mName}${lu.dName}`;
+  if(it.r) a.push(`<em>${esc(repTxt(it.r, it.w, it.d, it.u))}</em>`);
+  if(it.m != null && it.m !== '' && NATIVE) a.push(esc(remTxt(+it.m)));
+  if(it.n) a.push(esc(it.n.length > 12 ? it.n.slice(0, 12) + '…' : it.n));
+  return a.join(' · ');
+}
 function pItems(){
   const s = state.sheet; if(!s || s.mode !== 'add') return '';
-  if(!s.items.length) return s.text.trim() ? '<p class="hint">还没识别出日程内容，试试说“明天下午三点开会”。</p>' : '';
-  return s.items.map((it, i) => {
-    const lu = lunar(it.d), tags = [];
-    if(it.r) tags.push(REP_N[it.r] + '重复');
-    if(it.m != null && NATIVE) tags.push(remTxt(+it.m) + '提醒');
-    if(lu && (it.r === 'ly' || it.l)) tags.push(`农历${lu.mName}${lu.dName}`);
-    return `<div class="pit"><div>
-      <input data-pf="x" data-i="${i}" value="${esc(it.x)}" aria-label="日程内容">
-      <div class="f3"><input type="date" data-pf="d" data-i="${i}" value="${it.d}" aria-label="日期"><input type="time" data-pf="t" data-i="${i}" value="${it.t}" aria-label="开始时间"><input type="time" data-pf="e" data-i="${i}" value="${it.e || ''}" aria-label="结束时间（可不填）"></div>
-      ${tags.length ? `<div class="ptag">${esc(tags.join(' · '))}</div>` : ''}
-    </div><button class="rm" data-act="prm" data-i="${i}" aria-label="移除这一条">${ICON.x}</button></div>`;
-  }).join('');
+  if(!s.items.length) return s.text.trim() ? '<p class="hint">还没认出日程，试试说“明天下午三点开会”。</p>' : '';
+  return `<p class="lbl">认出 ${s.items.length} 项，点一下可以细改</p>` + s.items.map((it, i) =>
+    `<div class="vcard"><button class="vb" data-act="pitem" data-i="${i}"><b>${esc(it.x) || '（还没写内容）'}</b><span>${itemSub(it)}</span></button><button class="ic" data-act="prm" data-i="${i}" aria-label="去掉这一项">${ICON.x}</button></div>`).join('');
+}
+function micBtn(d){
+  const k = voiceKind();
+  if(k === 'hold') return `<div class="vmic"><button class="mic" data-talk="${d}" data-insheet="1" aria-label="按住说话">${ICON.mic}</button><span>按住说话，松开识别（点一下也行）</span></div>`;
+  if(k === 'panel') return `<div class="vmic"><button class="mic" data-act="vpanel" data-d="${d}" aria-label="点一下说话">${ICON.mic}</button><span>点一下，用系统语音面板说话</span></div>`;
+  return `<div class="ime"><b>用输入法说话</b><span>点上面的输入框，再点键盘上的麦克风（有的输入法是长按空格），说完会自动拆成一条条日程。</span></div>`;
 }
 function addBtnText(){ const n = state.sheet.items.filter(x => x.x.trim()).length; return n ? `添加 ${n} 项` : '添加' }
 function renderSheet(){
   const el = document.getElementById('sheet'), s = state.sheet;
   if(!s){ el.innerHTML = ''; return }
-  let body;
-  if(s.mode === 'add'){
-    body = `<h3>添加日程</h3><p class="sub">默认记在 ${mdw(s.date)}；说了日期就按你说的来。</p>
-      <textarea id="evText" class="ta" rows="3" placeholder="例如：明天下午三点和小王开会，周五晚上去健身">${esc(s.text)}</textarea>
+  const body = `<h3>说一句，记下日程</h3><p class="sub">没说日期就记在 ${mdw(s.date)}；一次可以说好几件。</p>
+      <textarea id="evText" class="ta" rows="2" placeholder="明天下午三点开会，周五晚上和朋友吃饭">${esc(s.text)}</textarea>
       ${s.why ? `<div class="why2">${esc(s.why)}${s.fix ? `<div class="chips">${natPanel !== '' ? '<button class="chip" data-act="vuse" data-v="panel">改用系统语音面板</button>' : ''}<button class="chip" data-act="vuse" data-v="ime">改用输入法语音</button><button class="chip" data-act="vuse" data-v="hold">下次还用按住说话</button></div>` : ''}</div>` : ''}
-      ${voiceKind() === 'hold' ? '<p class="hint">可以直接打字，也可以按住下面的按钮说话（点一下也行，说完再点一下）。</p>'
-        : voiceKind() === 'panel' ? '<p class="hint">可以直接打字，也可以点下面的按钮，用系统语音面板说话。</p>'
-        : `<div class="ime"><b>用输入法的语音输入</b><span>键盘弹出后，点键盘上的麦克风（有的输入法是长按空格）说出日程，说完下面会自动拆成一条条日程。</span></div>`}
-      ${voiceKind() !== 'ime' ? `<div class="evbar">${voiceBtn(s.date, true)}</div>` : ''}
-      <div class="pitems" id="pitems">${pItems()}</div>
+      <div class="vlist" id="pitems">${pItems()}</div>
+      ${micBtn(s.date)}
       <div class="sheetbtns"><button class="chip" data-act="sheetclose">取消</button><button class="btn" id="addBtn" data-act="padd" ${s.items.length ? '' : 'disabled'}>${addBtnText()}</button></div>`;
-  } else {
-    const lu = lunar(s.d);
-    body = `<h3>编辑日程</h3>
-      <div class="ef"><input id="ex" value="${esc(s.x)}" aria-label="日程内容">
-      <div class="f3"><label>${s.rep ? '从哪天开始' : '日期'}<input type="date" id="ed" value="${s.d}"></label><label>开始<input type="time" id="et" value="${s.t}"></label><label>结束<input type="time" id="ee" value="${s.e}"></label></div>
-      ${lu ? `<p class="sub" style="margin:0">农历${lu.mName}${lu.dName}</p>` : ''}
-      <div class="f2"><label>重复<select id="erep">${[['', '不重复']].concat(Object.entries(REP_N)).map(([v, n]) => `<option value="${v}"${s.rep === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
-      ${NATIVE ? `<label>提醒<select id="erem">${REM_OPTS.map(([v, n]) => `<option value="${v}"${s.rem === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>` : ''}</div>
-      ${s.rep ? `<label>重复到哪天（不填就一直重复）<input type="date" id="euntil" value="${s.until}"></label>` : ''}</div>
-      <div class="sheetbtns">${s.rep ? `<button class="chip warn" data-act="edel1" id="edel1">只删这次</button><button class="chip warn" data-act="edel" id="edel">全部删除</button>` : '<button class="chip warn" data-act="edel" id="edel">删除</button>'}<button class="btn" data-act="esave">保存</button></div>
-      ${s.rep ? `<p class="sub" style="margin-top:10px">这是重复日程，修改会应用到每一次。</p>` : ''}`;
+  el.innerHTML = `<div class="mask" data-act="sheetclose"></div><div class="panel" role="dialog" aria-modal="true" aria-label="语音添加日程"><div class="grab"></div>${body}</div>`;
+}
+
+/* ---------- 新建/编辑日程页（加号、点日程都打开它） ---------- */
+const QUICK = ['开会', '上课', '运动', '聚餐', '看医生', '生日', '交房租', '取快递'];
+function nextHour(d){
+  if(d !== todayStr()) return '09:00';
+  const h = new Date().getHours() + 1; return h > 23 ? '23:00' : String(h).padStart(2, '0') + ':00';
+}
+/* d：日期；id：编辑已有日程；idx：修改语音弹层里认出的第 idx 项 */
+function openForm(d, id, idx){
+  let f;
+  if(idx != null){
+    const it = state.sheet && state.sheet.items[idx]; if(!it) return;
+    f = { idx, date:it.d, x:it.x, all:!it.t, t:it.t || nextHour(it.d), e:it.e || '', rep:it.r || '', wds:(it.w || []).slice(), until:it.u || '', rem:it.m == null ? '' : String(it.m), note:it.n || '' };
+  } else if(id){
+    const l = evLoc(d, id); if(!l) return; const e = l.e;
+    f = { id, d0:l.d0, occ:d, date:e.rep ? l.d0 : d, x:e.x, all:!e.t, t:e.t || nextHour(d), e:e.e || '', rep:e.rep || '', wds:(e.wds || []).slice(), until:e.until || '', rem:e.rem == null ? '' : String(e.rem), note:e.note || '' };
+  } else f = { date:d, x:'', all:false, t:nextHour(d), e:'', rep:'', wds:[], until:'', rem:'', note:'' };
+  delArm = 0; state.form = f;
+  document.getElementById('page').innerHTML = '';
+  renderForm();
+  if(!id && idx == null) setTimeout(() => { const x = document.getElementById('fx'); if(x) x.focus() }, 260);
+}
+function closeForm(){ state.form = null; document.getElementById('page').innerHTML = '' }
+function nextOcc(f){
+  const e = { rep:f.rep, wds:f.wds, until:f.until };
+  let d = todayStr() > f.date ? todayStr() : f.date;
+  for(let i = 0; i < 800; i++, d = addDays(d, 1)) if(occurs(f.date, e, d)) return d;
+  return '';
+}
+function fSum(f){
+  const time = f.all ? '全天' : timeTxt(f.t, f.e);
+  if(!f.date) return '';
+  if(!f.rep) return `${mdw(f.date)} ${time}`;
+  const n = nextOcc(f);
+  return `${repTxt(f.rep, f.wds, f.date, f.until)} · ${time}` + (n ? `\n下一次：${mdw(n)}` : '\n之后不会再出现');
+}
+function renderForm(){
+  const el = document.getElementById('page'), f = state.form;
+  if(!f){ el.innerHTML = ''; return }
+  let pg = el.querySelector('.pg');
+  if(!pg){ el.innerHTML = '<div class="pg" role="dialog" aria-modal="true"></div>'; pg = el.firstChild }
+  const lu = f.date && lunar(f.date), wk = f.rep === 'w' || f.rep === '2w';
+  const chip = (act, v, on, txt) => `<button class="chip${on ? ' on' : ''}" data-act="${act}" data-v="${v}" aria-pressed="${on}">${txt}</button>`;
+  pg.setAttribute('aria-label', f.id ? '编辑日程' : '新建日程');
+  pg.innerHTML = `<div class="pgh"><button class="pgb" data-act="fclose">取消</button><b>${f.id ? '编辑日程' : f.idx != null ? '修改这一项' : '新建日程'}</b><button class="pgb pri" data-act="fsave">${f.idx != null ? '好' : '保存'}</button></div>
+  <div class="pgc">
+    <div class="fc"><input id="fx" class="fx" data-ff="x" value="${esc(f.x)}" placeholder="要做什么" maxlength="60" autocomplete="off" enterkeyhint="done">
+      <div class="chips quick">${QUICK.map(q => `<button class="chip sm" data-act="fq" data-v="${q}">${q}</button>`).join('')}</div></div>
+    <div class="fc">
+      <div class="fr"><span>日期</span><div class="fv">${lu ? `<small>农历${lu.mName}${lu.dName}</small>` : ''}<input type="date" data-ff="date" value="${f.date}" aria-label="日期"></div></div>
+      <div class="fr"><span>全天</span><button class="sw${f.all ? ' on' : ''}" data-act="fall" role="switch" aria-checked="${f.all}" aria-label="全天"></button></div>
+      ${f.all ? '' : `<div class="fr"><span>开始</span><div class="fv"><input type="time" data-ff="t" value="${f.t}" aria-label="开始时间"></div></div>
+      <div class="fr"><span>结束</span><div class="fv">${f.e ? '<button class="chip sm" data-act="fnoend">不设</button>' : '<i>可不填</i>'}<input type="time" data-ff="e" value="${f.e}" aria-label="结束时间"></div></div>`}
+    </div>
+    <div class="fc"><div class="fh">重复</div>
+      <div class="chips">${chip('frep', '', !f.rep, '不重复')}${Object.entries(REP_N).map(([v, n]) => chip('frep', v, f.rep === v, n)).join('')}</div>
+      ${wk ? `<div class="wdp" role="group" aria-label="每周哪几天">${[1, 2, 3, 4, 5, 6, 0].map(w => `<button data-act="fwd" data-v="${w}" class="${f.wds.includes(w) ? 'on' : ''}" aria-pressed="${f.wds.includes(w)}">${WDS_N[w]}</button>`).join('')}</div>` : ''}
+      ${f.rep ? `<div class="fr" style="margin-top:8px"><span>重复到</span><div class="fv">${f.until ? '<button class="chip sm" data-act="fnountil">一直重复</button>' : '<i>一直重复</i>'}<input type="date" data-ff="until" value="${f.until}" min="${f.date}" aria-label="重复到哪天"></div></div>` : ''}
+      <p class="fsum" id="fsum" style="white-space:pre-line">${esc(fSum(f))}</p>
+    </div>
+    ${NATIVE ? `<div class="fc"><div class="fh">提醒</div><div class="chips">${REM_OPTS.map(([v, n]) => chip('frem', v, f.rem === v, n)).join('')}</div></div>` : ''}
+    <div class="fc"><div class="fh">备注</div><textarea data-ff="note" rows="2" placeholder="地点、要带的东西…">${esc(f.note)}</textarea></div>
+    ${f.id ? `<div class="fdel">${f.rep ? `<button data-act="fdel1">只删 ${mdw(f.occ)} 这一次</button>` : ''}<button data-act="fdel">${f.rep ? '删除全部重复' : '删除日程'}</button></div>` : ''}
+  </div>`;
+}
+function saveForm(){
+  const f = state.form, x = f.x.trim();
+  if(!x){ toast('先写一下要做什么'); const i = document.getElementById('fx'); if(i) i.focus(); return }
+  if(!f.date){ toast('请选一个日期'); return }
+  if(!f.all && !f.t){ toast('请选开始时间，或打开「全天」'); return }
+  const o = { t:f.all ? '' : f.t, e:f.all ? '' : f.e, rep:f.rep, wds:f.wds, until:f.until && f.until >= f.date ? f.until : '', rem:f.rem, note:f.note };
+  if(f.idx != null){
+    const it = state.sheet && state.sheet.items[f.idx];
+    if(it) Object.assign(it, { x, d:f.date, t:o.t, e:o.e && o.e > o.t ? o.e : '', r:o.rep, w:o.wds.slice(), u:o.until, m:o.rem === '' ? undefined : +o.rem, n:o.note.trim(), l:0 });
+    closeForm(); renderSheet(); return;
   }
-  el.innerHTML = `<div class="mask" data-act="sheetclose"></div><div class="panel" role="dialog" aria-modal="true"><div class="grab"></div>${body}</div>`;
+  if(f.id){
+    const ev = findEv(f.d0, f.id); if(!ev){ closeForm(); return }
+    if(f.date !== f.d0){ events[f.d0] = (events[f.d0] || []).filter(e => e.id !== f.id); (events[f.date] = events[f.date] || []).push(ev) }
+    if(ev.rep && !o.rep && ev.dn && ev.dn[f.occ]) ev.done = true;
+    ev.x = x; setEvFields(ev, o);
+    saveEv(); closeForm(); render(); toast('已保存'); return;
+  }
+  addEv(f.date, o.t, x, o); saveEv(); closeForm();
+  if(state.tab === 'cal'){ state.cal = f.date; state.month = f.date.slice(0, 7) }
+  render(); toast(`已添加到 ${mdw(f.date)}`);
 }
 
 /* ---------- 按住说话 ---------- */
@@ -2019,6 +2161,7 @@ function initNative(){
   /* 安卓返回键：先关弹层，再回到今天，最后才退到后台 */
   natOn('App', 'backButton', () => {
     if(rec){ recCancel = true; stopTalk(); talkShow(false); rec = null; return }
+    if(state.form){ closeForm(); return }
     if(state.sheet){ closeSheet(); return }
     if(state.manual){ state.manual = null; render(); return }
     if(state.tab === 'cal' && state.calView === 'year'){ state.calView = null; render(); return }
@@ -2117,41 +2260,46 @@ document.addEventListener('click', e => {
       saveEv(); render();
     }
   }
-  else if(a === 'evedit') openEdit(b.dataset.d, b.dataset.id);
-  else if(a === 'evadd') openAdd(b.dataset.d);
+  else if(a === 'evedit') openForm(b.dataset.d, b.dataset.id);
+  else if(a === 'evadd'){ if(b.dataset.ime) openAdd(b.dataset.d); else openForm(b.dataset.d) }
   else if(a === 'sheetclose') closeSheet();
   else if(a === 'prm'){ state.sheet.items.splice(+b.dataset.i, 1); renderSheet() }
+  else if(a === 'pitem') openForm(state.sheet.date, null, +b.dataset.i);
   else if(a === 'padd'){
     const items = state.sheet.items.filter(x => x.x.trim() && x.d);
     if(!items.length) return;
-    items.forEach(x => addEv(x.d, x.t, x.x.trim(), { e:x.e && x.e > x.t ? x.e : '', rep:x.r, rem:x.m })); saveEv();
+    items.forEach(x => addEv(x.d, x.t, x.x.trim(), { e:x.e && x.e > x.t ? x.e : '', rep:x.r, rem:x.m, wds:x.w, until:x.u, note:x.n })); saveEv();
     const dates = [...new Set(items.map(x => x.d))];
     closeSheet();
     if(state.tab === 'cal'){ state.cal = dates[0]; state.month = dates[0].slice(0, 7) }
     render();
     toast(`已添加 ${items.length} 项日程` + (dates.length === 1 ? `到 ${mdw(dates[0])}` : ''));
   }
-  else if(a === 'esave'){
-    const s = state.sheet, ev = findEv(s.d0, s.id), v = id => { const el = document.getElementById(id); return el ? el.value : '' };
-    const x = v('ex').trim(), nd = v('ed') || s.d, nt = v('et'), ne = v('ee'), rep = v('erep');
-    if(!ev) return closeSheet();
-    if(!x){ toast('内容不能为空'); return }
-    if(nd !== s.d0){ events[s.d0] = events[s.d0].filter(e => e.id !== s.id); if(!events[nd]) events[nd] = []; events[nd].push(ev) }
-    ev.x = x; ev.t = nt;
-    if(ne && nt && ne > nt) ev.e = ne; else delete ev.e;
-    if(rep){ if(ev.rep !== rep){ ev.rep = rep; delete ev.sk } const u = v('euntil'); if(u && u >= nd) ev.until = u; else delete ev.until }
-    else { if(ev.rep && ev.dn && ev.dn[nd]) ev.done = true; delete ev.rep; delete ev.until; delete ev.dn; delete ev.sk }
-    if(NATIVE){ const r = v('erem'); if(r === '') delete ev.rem; else ev.rem = +r }
-    saveEv(); closeSheet(); render(); toast('已保存');
+  else if(a === 'fclose') closeForm();
+  else if(a === 'fsave') saveForm();
+  else if(a === 'fq'){ const f = state.form; f.x = f.x.trim() && !QUICK.includes(f.x.trim()) ? f.x : b.dataset.v; renderForm(); const i = document.getElementById('fx'); if(i){ i.focus(); i.setSelectionRange(i.value.length, i.value.length) } }
+  else if(a === 'fall'){ state.form.all = !state.form.all; renderForm() }
+  else if(a === 'fnoend'){ state.form.e = ''; renderForm() }
+  else if(a === 'fnountil'){ state.form.until = ''; renderForm() }
+  else if(a === 'frep'){
+    const f = state.form; f.rep = b.dataset.v;
+    if((f.rep === 'w' || f.rep === '2w') && !f.wds.length && f.date) f.wds = [parse(f.date).getDay()];
+    renderForm();
   }
-  else if(a === 'edel'){
-    if(Date.now() - delArm > 3000){ delArm = Date.now(); b.textContent = '再点一次删除'; return }
-    const s = state.sheet; events[s.d0] = (events[s.d0] || []).filter(e => e.id !== s.id); saveEv(); closeSheet(); render(); toast('已删除');
+  else if(a === 'fwd'){
+    const f = state.form, w = +b.dataset.v;
+    if(f.wds.includes(w)){ if(f.wds.length === 1){ toast('至少选一天'); return } f.wds = f.wds.filter(x => x !== w) } else f.wds.push(w);
+    renderForm();
   }
-  else if(a === 'edel1'){
-    const s = state.sheet, ev = findEv(s.d0, s.id);
-    if(ev){ ev.sk = ev.sk || {}; ev.sk[s.date] = true; saveEv() }
-    closeSheet(); render(); toast(`已删除 ${mdw(s.date)} 这一次`);
+  else if(a === 'frem'){ state.form.rem = b.dataset.v; renderForm() }
+  else if(a === 'fdel'){
+    if(Date.now() - delArm > 3000){ delArm = Date.now(); b.textContent = '再点一次确认删除'; return }
+    const f = state.form; events[f.d0] = (events[f.d0] || []).filter(e => e.id !== f.id); saveEv(); closeForm(); render(); toast('已删除');
+  }
+  else if(a === 'fdel1'){
+    const f = state.form, ev = findEv(f.d0, f.id);
+    if(ev){ ev.sk = ev.sk || {}; ev.sk[f.occ] = true; saveEv() }
+    closeForm(); render(); toast(`已删除 ${mdw(f.occ)} 这一次`);
   }
   else if(a === 'pick'){ const c = cityResults[+b.dataset.i]; if(c) setCity({ name:c.name, admin:c.admin1 || '', lat:c.latitude, lon:c.longitude }) }
   else if(a === 'geo'){
@@ -2209,14 +2357,6 @@ document.addEventListener('click', e => {
   }
 });
 
-/* 编辑日程时改了「重复」：保留已填的内容，重画一下（显示/隐藏"重复到哪天"） */
-document.addEventListener('change', e => {
-  if(e.target.id !== 'erep' || !state.sheet || state.sheet.mode !== 'edit') return;
-  const s = state.sheet, v = id => { const el = document.getElementById(id); return el ? el.value : '' };
-  Object.assign(s, { x:v('ex'), d:v('ed') || s.d, t:v('et'), e:v('ee'), rep:e.target.value, until:v('euntil') });
-  if(NATIVE) s.rem = v('erem');
-  renderSheet();
-});
 document.addEventListener('input', e => {
   const el = e.target;
   if(el.id === 'sleep'){
@@ -2230,13 +2370,14 @@ document.addEventListener('input', e => {
     const s = state.sheet; s.text = el.value; s.items = parseSchedule(s.text, todayStr(), s.date);
     document.getElementById('pitems').innerHTML = pItems();
     const ab = document.getElementById('addBtn'); ab.disabled = !s.items.length; ab.textContent = addBtnText();
-  } else if(el.dataset.pf && state.sheet){
-    const it = state.sheet.items[+el.dataset.i]; if(it) it[el.dataset.pf] = el.value;
-    const ab = document.getElementById('addBtn'); if(ab) ab.textContent = addBtnText();
+  } else if(el.dataset.ff && state.form){
+    const f = state.form; f[el.dataset.ff] = el.value;
+    const s = document.getElementById('fsum'); if(s) s.textContent = fSum(f);
   }
 });
 document.addEventListener('change', async e => {
   if(e.target.id === 'sleep'){ maybeCollapse(); return }
+  if(state.form && (e.target.dataset.ff === 'date' || e.target.dataset.ff === 'until')){ renderForm(); return }
   if(e.target.id !== 'imp' || !e.target.files[0]) return;
   try{ importData(JSON.parse(await e.target.files[0].text())) }
   catch(err){ toast('这个文件不是日和的备份') }
@@ -2247,7 +2388,10 @@ document.addEventListener('submit', e => {
   e.preventDefault();
   if(e.target.id === 'cityForm'){ const q = document.getElementById('cityQ').value.trim(); if(q){ document.getElementById('cityQ').blur(); searchCity(q) } }
 });
-document.addEventListener('keydown', e => { if(e.key === 'Escape' && state.sheet) closeSheet() });
+document.addEventListener('keydown', e => {
+  if(e.key === 'Escape'){ if(state.form) closeForm(); else if(state.sheet) closeSheet() }
+  else if(e.key === 'Enter' && e.target.id === 'fx'){ e.preventDefault(); e.target.blur() }
+});
 
 /* 左右滑动：周条换周，月历换月 */
 let sx = null, sy = 0, sw = '';
