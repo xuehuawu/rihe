@@ -182,6 +182,9 @@ ul.tips{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 ul.tips li{position:relative;padding-left:16px;font-size:14.5px;line-height:1.55}
 ul.tips li::before{content:"";position:absolute;left:2px;top:.62em;width:6px;height:6px;border-radius:50%;background:var(--peach)}
 .adj{font-size:12.5px;color:var(--mute);margin:-6px 0 12px}
+.fb{margin-top:14px;padding:12px 14px;border-radius:16px;background:var(--bg);font-size:14.5px}
+.fb .chips{margin-top:8px}
+.fb.done{display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--mute);font-size:13.5px}
 .act{display:flex;gap:12px;padding:14px 0;border-top:1px solid var(--line)}
 .acts{margin-top:8px}
 .act:first-child{border-top:0}
@@ -214,6 +217,18 @@ ul.tips li::before{content:"";position:absolute;left:2px;top:.62em;width:6px;hei
 .agm{display:flex;align-items:center;gap:8px;margin-top:12px;padding:8px 12px;border-radius:14px;background:var(--bg);font-size:14px}
 .agm span{color:var(--mute)}
 .aglink{display:block;margin-top:14px;font-size:14px;color:var(--peach-t);text-align:center;width:100%;padding:6px 0}
+.ygrid{margin-top:12px}
+.yr{display:grid;grid-template-columns:30px minmax(0,1fr);align-items:center;gap:4px;margin:3px 0}
+.yr span{font-size:11px;color:var(--mute)}
+.yc{display:grid;grid-template-columns:repeat(31,minmax(0,1fr));gap:2px}
+.yc button,.yc i{display:block;aspect-ratio:1;border-radius:3px;background:var(--line);padding:0;min-width:0;min-height:0}
+.yc i{background:transparent}
+.yc button.f{opacity:.45}
+.yc button.t{box-shadow:0 0 0 1.5px var(--peach-t)}
+.mtr{display:grid;grid-template-columns:repeat(12,1fr);gap:4px;align-items:end;height:100px;margin-top:12px}
+.mtr div{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;height:100%}
+.mtr i{width:100%;max-width:16px;border-radius:6px 6px 3px 3px;background:var(--peach)}
+.mtr span{font-size:11px;color:var(--mute)}
 .legend{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:12px;font-size:12px;color:var(--mute)}
 .legend span{display:inline-flex;align-items:center;gap:4px}
 .legend i{width:10px;height:10px;border-radius:4px}
@@ -812,9 +827,28 @@ const COLOR_TIP = {
 const PLAN_TIP = { work:'通勤场合，简洁得体就好。', date:'可以稍微精致一点，用一件饰品或亮色点缀。',
   trip:'出远门选好走的鞋，叠穿应对温度变化。', sport:'运动选速干面料，带件外套运动后披上。', rest:'休息日，舒服最重要。' };
 
+/* 体感反馈：每天穿得冷 / 刚好 / 热（records[d].fb = -1 / 0 / 1）。
+   取 d 之前最近 12 次反馈的平均，说冷就把体感温度往下调（推荐穿暖一点），最多 ±4° */
+const FB = [[-1, '有点冷'], [0, '刚刚好'], [1, '有点热']];
+function learnAdj(d){
+  const ks = Object.keys(records).filter(k => k < d && records[k].fb != null).sort().slice(-12);
+  if(ks.length < 2) return { v:0, n:ks.length };
+  const avg = ks.reduce((a, k) => a + records[k].fb, 0) / ks.length;
+  return { v:Math.max(-4, Math.min(4, Math.round(avg * 3 * 2) / 2)), n:ks.length };
+}
+function fbCard(c){
+  const d = c.d, t = todayStr(), r = records[d] || {};
+  const ask = d === t ? new Date().getHours() >= 14 : d < t && d >= addDays(t, -3);
+  if(!ask && r.fb == null) return '';
+  if(r.fb != null && state.fbEdit !== d){
+    const n = FB.find(x => x[0] === r.fb)[1];
+    return `<div class="fb done"><span>${d === t ? '今天' : '那天'}穿得${n}，已记下${r.fb ? `，以后会推荐${r.fb < 0 ? '暖' : '凉快'}一点` : ''}。</span><button class="chip sm" data-act="fbedit">改</button></div>`;
+  }
+  return `<div class="fb"><span>${d === t ? '今天' : '那天'}这样穿，感觉怎么样？</span><div class="chips">${FB.map(([v, n]) => `<button class="chip${r.fb === v ? ' on' : ''}" data-act="fb" data-v="${v}">${n}</button>`).join('')}</div></div>`;
+}
 function outfit(c){
-  const w = c.w, adjS = SENS[settings.sens] || 0, adjL = c.poorSleep ? -1 : 0;
-  const T = c.T + adjS + adjL;
+  const w = c.w, adjS = SENS[settings.sens] || 0, adjL = c.poorSleep ? -1 : 0, adjF = learnAdj(c.d).v;
+  const T = c.T + adjS + adjL + adjF;
   const b = BANDS.find(x => T >= x.min);
   const pal = PAL[c.mood] || PAL.none;
   const range = (w.tmax ?? 0) - (w.tmin ?? 0), uv = w.uv ?? 0, formal = c.info && c.info.formal;
@@ -859,6 +893,7 @@ function outfit(c){
   const adj = [];
   if(adjS) adj.push(settings.sens < 0 ? `怕冷（−${-adjS}°）` : `怕热（+${adjS}°）`);
   if(adjL) adj.push('没睡好（−1°）');
+  if(adjF) adj.push(`你最近的体感反馈（${adjF > 0 ? '+' : '−'}${Math.abs(adjF)}°）`);
   if(c.info && c.info.tip) adj.push(`日程「${c.info.key}」`);
   return { T, b, items, tips:out, adj };
 }
@@ -1166,7 +1201,7 @@ function renderRecs(){
       <div class="band"><b>${o.b.n}</b><span>${o.b.s}</span></div>
       ${o.adj.length ? `<p class="adj">已考虑：${o.adj.join('、')}</p>` : ''}
       <div class="items">${o.items.map(x => `<div class="it">${garment(x.g, x.col)}<span>${x.n}</span></div>`).join('')}</div>
-      <ul class="tips">${o.tips.map(x => `<li>${esc(x)}</li>`).join('')}</ul></section>`;
+      <ul class="tips">${o.tips.map(x => `<li>${esc(x)}</li>`).join('')}</ul>${fbCard(c)}</section>`;
   } else {
     h += `<section class="card"><h2>穿搭建议</h2><p class="sub" style="margin-top:6px">有了这天的温度，才能给出穿搭建议。设置城市或手动填写一下吧。</p></section>`;
   }
@@ -1193,8 +1228,95 @@ function viewCal(){
   const legend = used.length ? `<div class="legend">${used.map(x => `<span><i style="background:${x.c}"></i>${x.n}</span>`).join('')}<span><i style="background:var(--peach-t);width:6px;height:6px;border-radius:50%"></i>有日程</span></div>` : '';
   return `<header class="hd"><div><div class="brand">日和 · 日历</div><h1>${y}年${m}月</h1></div>
     <div class="mnav">${state.month !== t.slice(0, 7) || state.cal !== t ? '<button class="chip" data-act="caltoday">今天</button>' : ''}<button data-act="mon" data-n="-1" aria-label="上个月">${ICON.left}</button><button data-act="mon" data-n="1" aria-label="下个月">${ICON.right}</button></div></header>
-    <section class="card"><div class="grid" data-swipe="mon">${cells}</div>${legend}</section>
+    <section class="card"><div class="grid" data-swipe="mon">${cells}</div>${legend}<button class="aglink" data-act="year">看全年心情和规律 ›</button></section>
     ${agenda(state.cal)}`;
+}
+
+/* ---------- 视图：全年心情格子 + 规律 ---------- */
+const GOOD = ['happy', 'calm'];
+function insights(y){
+  const ks = Object.keys(records).filter(k => k.startsWith(y + '-') && records[k].mood).sort();
+  const isGood = k => GOOD.includes(records[k].mood);
+  const rate = a => a.filter(isGood).length / a.length;
+  const pct = v => Math.round(v * 100) + '%';
+  const list = [];
+  if(ks.length < 7) return { n:ks.length, list };
+  /* 睡眠 */
+  const sl = ks.filter(k => records[k].sleepH != null), a = sl.filter(k => records[k].sleepH >= 7), b = sl.filter(k => records[k].sleepH < 6);
+  if(a.length >= 3 && b.length >= 3){
+    const ra = rate(a), rb = rate(b);
+    list.push(ra - rb >= .1 ? `睡够 7 小时的日子，心情好的比例是 ${pct(ra)}；睡不到 6 小时只有 ${pct(rb)}。早点睡很值得。`
+      : rb - ra >= .1 ? `有意思：睡得少的日子心情反而更好（${pct(rb)} 对 ${pct(ra)}），可能那几天比较充实。`
+      : `睡眠长短和心情关系不大（睡够 ${pct(ra)}，睡少 ${pct(rb)} 心情好）。`);
+  }
+  /* 天气 */
+  const wOf = k => records[k].w || wx.days[k];
+  const sun = ks.filter(k => wOf(k) && wkind(wOf(k).code) === 'sun'), wet = ks.filter(k => wOf(k) && ['rain', 'snow'].includes(wkind(wOf(k).code)));
+  if(sun.length >= 3 && wet.length >= 3){
+    const rs = rate(sun), rw = rate(wet);
+    if(Math.abs(rs - rw) >= .1) list.push(rs > rw ? `晴天心情好的比例 ${pct(rs)}，雨雪天只有 ${pct(rw)}。下雨天可以给自己安排点小乐子。` : `你好像挺喜欢雨天：雨雪天心情好的比例 ${pct(rw)}，比晴天的 ${pct(rs)} 还高。`);
+  }
+  /* 日程里的事 */
+  for(const [i, name] of [[1, '运动'], [2, '约会或聚会'], [0, '面试、汇报这类正式场合']]){
+    const w = ks.filter(k => evOf(k).some(e => EV_RULES[i].re.test(e.x))), wo = ks.filter(k => !w.includes(k));
+    if(w.length >= 3 && wo.length >= 3){
+      const d = rate(w) - rate(wo);
+      if(Math.abs(d) >= .1) list.push(`有${name}的日子，心情好的比例是 ${pct(rate(w))}，比其他日子${d > 0 ? '高' : '低'} ${Math.round(Math.abs(d) * 100)} 个百分点。`);
+    }
+  }
+  /* 主要安排 */
+  const byPlan = PLANS.map(p => ({ p, k:ks.filter(k => (records[k].plan || defPlan(k)) === p.id) })).filter(x => x.k.length >= 3).map(x => Object.assign(x, { r:rate(x.k) })).sort((p, q) => q.r - p.r);
+  if(byPlan.length >= 2 && byPlan[0].r - byPlan[byPlan.length - 1].r >= .15)
+    list.push(`「${byPlan[0].p.n}」的日子最开心（${pct(byPlan[0].r)}），「${byPlan[byPlan.length - 1].p.n}」的日子最低（${pct(byPlan[byPlan.length - 1].r)}）。`);
+  /* 星期 */
+  const wd = [0, 1, 2, 3, 4, 5, 6].map(w => ({ w, k:ks.filter(k => parse(k).getDay() === w) })).filter(x => x.k.length >= 2)
+    .map(x => Object.assign(x, { s:x.k.reduce((s, k) => s + moodOf(records[k].mood).e, 0) / x.k.length })).sort((p, q) => q.s - p.s);
+  if(wd.length >= 4 && wd[0].s - wd[wd.length - 1].s >= .12) list.push(`一周里周${WD[wd[0].w]}心情最好，周${WD[wd[wd.length - 1].w]}最容易低落。`);
+  /* 疲惫、焦虑 */
+  for(const [id, tip] of [['tired', '记得给自己留出休息的日子'], ['anx', '焦虑的时候，试试散步或者把担心的事写下来']]){
+    const n = ks.filter(k => records[k].mood === id).length;
+    if(n >= 3 && n / ks.length >= .2) list.push(`今年有 ${n} 天觉得${moodOf(id).n}，占 ${pct(n / ks.length)}。${tip}。`);
+  }
+  if(!list.length) list.push('暂时没看出明显的规律，心情挺稳定的。');
+  return { n:ks.length, list };
+}
+function streak(){
+  let n = 0, d = todayStr();
+  if(!(records[d] && records[d].mood)) d = addDays(d, -1);
+  while(records[d] && records[d].mood){ n++; d = addDays(d, -1) }
+  return n;
+}
+function viewYear(){
+  const t = todayStr(), y = state.year || +t.slice(0, 4);
+  let rows = '';
+  const cnt = {};
+  for(let m = 1; m <= 12; m++){
+    const days = new Date(y, m, 0).getDate();
+    let cells = '';
+    for(let dd = 1; dd <= 31; dd++){
+      if(dd > days){ cells += '<i></i>'; continue }
+      const s = `${y}-${pad(m)}-${pad(dd)}`, r = records[s], mo = r && r.mood && moodOf(r.mood);
+      if(mo) cnt[mo.id] = (cnt[mo.id] || 0) + 1;
+      cells += `<button class="${s === t ? 't' : ''}${s > t ? ' f' : ''}"${mo ? ` style="background:${mo.c}"` : ''} data-act="ycell" data-d="${s}" aria-label="${m}月${dd}日${mo ? '，' + mo.n : ''}"></button>`;
+    }
+    rows += `<div class="yr"><span>${m}月</span><div class="yc">${cells}</div></div>`;
+  }
+  const total = Object.values(cnt).reduce((a, b) => a + b, 0), st = streak(), ins = insights(y);
+  const months = Array.from({ length:12 }, (_, i) => {
+    const ks = Object.keys(records).filter(k => k.startsWith(`${y}-${pad(i + 1)}`) && records[k].mood);
+    return ks.length >= 3 ? ks.reduce((s, k) => s + moodOf(records[k].mood).e, 0) / ks.length : null;
+  });
+  const trend = months.some(v => v != null) ? `<section class="card"><h2>每月心情<span class="sub">柱子越高越开心</span></h2>
+    <div class="mtr">${months.map((v, i) => `<div><i style="height:${v == null ? 0 : Math.round(12 + v * 68)}px"${v == null ? '' : ` title="${Math.round(v * 100)}"`}></i><span>${i + 1}</span></div>`).join('')}</div></section>` : '';
+  return `<header class="hd"><div><div class="brand">日和 · 全年心情</div><h1>${y}年</h1></div>
+    <div class="mnav"><button class="chip" data-act="month">月历</button><button data-act="yr" data-n="-1" aria-label="上一年">${ICON.left}</button><button data-act="yr" data-n="1" aria-label="下一年">${ICON.right}</button></div></header>
+    <section class="card"><h2>心情格子<span class="sub">${total ? `记录了 ${total} 天` : '还没有记录'}${st >= 2 && y === +t.slice(0, 4) ? ` · 已连续 ${st} 天` : ''}</span></h2>
+      <div class="ygrid">${rows}</div>
+      <div class="legend">${MOODS.map(x => `<span><i style="background:${x.c}"></i>${x.n}${cnt[x.id] ? ' ' + cnt[x.id] : ''}</span>`).join('')}</div>
+      <p class="sub" style="margin-top:8px">点格子可以跳到那一天。</p></section>
+    <section class="card"><h2>规律</h2>${ins.list.length ? `<ul class="tips">${ins.list.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`
+      : `<p class="sub" style="margin-top:6px">再记录 ${7 - ins.n} 天心情，就能看出睡眠、天气、日程和心情之间的规律了。</p>`}</section>
+    ${trend}`;
 }
 
 function agenda(d){
@@ -1224,6 +1346,7 @@ function viewSet(){
   </section>
   <section class="card"><h2>体感偏好</h2><p class="sub">推荐穿搭时，会按你的体质调整温度</p>
     <div class="seg">${[['-1','怕冷'],['0','适中'],['1','怕热']].map(([v, n]) => `<button class="${String(settings.sens) === v ? 'on' : ''}" data-act="sens" data-v="${v}">${n}</button>`).join('')}</div>
+    ${(() => { const la = learnAdj(addDays(todayStr(), 1)); return `<p class="sub" style="margin-top:10px">${la.n ? `已收到 ${la.n} 次「穿得怎么样」的反馈${la.v ? `，推荐会再${la.v < 0 ? '暖' : '凉'} ${Math.abs(la.v)}°` : la.n < 2 ? '，再反馈一次就开始自动调整' : '，目前不需要调整'}。` : '每天下午在穿搭建议下面点一下「有点冷 / 刚刚好 / 有点热」，推荐会越用越准。'}</p>${la.n ? '<div class="chips"><button class="chip" data-act="fbreset">清空反馈</button></div>' : ''}` })()}
   </section>
   <section class="card"><h2>语音添加日程</h2>
     ${NATIVE ? `<p class="sub">说话的方式（按住说话不灵时，换成另外两种）</p>
@@ -1656,6 +1779,7 @@ function initNative(){
     if(rec){ recCancel = true; stopTalk(); talkShow(false); rec = null; return }
     if(state.sheet){ closeSheet(); return }
     if(state.manual){ state.manual = null; render(); return }
+    if(state.tab === 'cal' && state.calView === 'year'){ state.calView = null; render(); return }
     if(state.tab !== 'day' || state.date !== todayStr()){ state.tab = 'day'; state.date = todayStr(); render(); scrollTo(0, 0); return }
     nat('App', 'minimizeApp').catch(() => nat('App', 'exitApp'));
   });
@@ -1667,7 +1791,7 @@ function initNative(){
 const app = document.getElementById('app');
 function render(){
   const y = scrollY;
-  app.innerHTML = state.tab === 'day' ? viewDay() : state.tab === 'cal' ? viewCal() : viewSet();
+  app.innerHTML = state.tab === 'day' ? viewDay() : state.tab === 'cal' ? (state.calView === 'year' ? viewYear() : viewCal()) : viewSet();
   document.querySelectorAll('nav.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === state.tab));
   if(state.tab === 'day') renderRecs();
   scrollTo(0, y);
@@ -1707,6 +1831,10 @@ document.addEventListener('click', e => {
   else if(a === 'wk'){ state.date = addDays(d, +b.dataset.n); state.manual = null; render() }
   else if(a === 'today'){ state.date = todayStr(); state.manual = null; render() }
   else if(a === 'cal'){ state.cal = b.dataset.d; render() }
+  else if(a === 'year'){ state.calView = 'year'; state.year = +state.month.slice(0, 4); render(); scrollTo(0, 0) }
+  else if(a === 'month'){ state.calView = null; render(); scrollTo(0, 0) }
+  else if(a === 'yr'){ state.year = (state.year || +todayStr().slice(0, 4)) + +b.dataset.n; render() }
+  else if(a === 'ycell'){ state.calView = null; state.cal = b.dataset.d; state.month = b.dataset.d.slice(0, 7); render(); scrollTo(0, 0) }
   else if(a === 'caltoday'){ state.cal = todayStr(); state.month = state.cal.slice(0, 7); render() }
   else if(a === 'mon') goMonth(+b.dataset.n);
   else if(a === 'goday'){ state.date = b.dataset.d; state.tab = 'day'; state.manual = null; render(); scrollTo(0, 0) }
@@ -1816,6 +1944,13 @@ document.addEventListener('click', e => {
   else if(a === 'rmexact') nat('LocalNotifications', 'changeExactNotificationSetting').catch(() => {}).then(() => syncReminders());
   else if(a === 'upd') checkUpdate();
   else if(a === 'sens'){ settings.sens = +b.dataset.v; LS.set(K.set, settings); setOn(b, true); toast('已保存') }
+  else if(a === 'fb'){
+    const v = +b.dataset.v; upd(d, { fb:v }); state.fbEdit = null; renderRecs();
+    const la = learnAdj(addDays(todayStr(), 1));
+    toast(v === 0 ? '记下了，保持这个穿法' : la.n < 2 ? '记下了，再反馈一两次就会自动调整推荐' : `记下了，以后会推荐${v < 0 ? '暖' : '凉快'}一点`);
+  }
+  else if(a === 'fbedit'){ state.fbEdit = d; renderRecs() }
+  else if(a === 'fbreset'){ for(const k in records) delete records[k].fb; LS.set(K.rec, records); render(); toast('已清空体感反馈') }
   else if(a === 'export'){
     const json = JSON.stringify({ app:'hiyori', v:2, exported:new Date().toISOString(), settings, records, events }, null, 1);
     if(NATIVE){ exportNative(json, `日和备份-${todayStr()}.json`); return }
