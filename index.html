@@ -927,9 +927,21 @@ const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 /* 网页语音识别失败过（比如安卓连不上 Google 语音服务）就记住，改用输入法语音 */
 let srBroken = LS.get('hiyori.srbroken', null);
 function markBroken(e){ srBroken = { e, t:Date.now() }; LS.set('hiyori.srbroken', srBroken) }
-/* App 里用系统语音识别服务；natSR：null 还没查、true 有、false 这部手机没有 */
-let natSR = null;
-const canTalk = () => !srBroken && (NATIVE ? natSR !== false : !!SR);
+/* App 里的语音方式：hold 按住说话（系统识别服务）、panel 系统语音面板、ime 输入法语音。
+   natSR：null 还没查、true 有识别服务、false 没有；natPanel：null 还没查、'' 没有面板、否则是面板所在的应用 */
+let natSR = null, natPanel = null, natInfo = null;
+let vmode = LS.get('hiyori.vmode', 'hold'), lastVoiceErr = LS.get('hiyori.vlasterr', '');
+function setVmode(m){ vmode = m; LS.set('hiyori.vmode', m) }
+function voiceKind(){
+  if(!NATIVE) return SR && !srBroken ? 'hold' : 'ime';
+  if(vmode === 'ime') return 'ime';
+  if(vmode === 'panel') return natPanel === '' ? 'ime' : 'panel';
+  if(natSR === false) return natPanel ? 'panel' : 'ime';
+  return 'hold';
+}
+const canTalk = () => voiceKind() === 'hold';
+const VK_NAME = { hold:'按住说话', panel:'系统语音面板', ime:'输入法语音' };
+const shortPkg = s => String(s || '').split('/')[0];
 function browserName(){
   const u = navigator.userAgent;
   if(NATIVE) return '日和 App';
@@ -949,31 +961,29 @@ function srAdvice(e){
     'language-not-supported': '这台手机的语音服务不支持中文识别，请用输入法自带的语音输入。',
     'audio-capture': '没检测到麦克风，或麦克风正被别的应用占用。',
     'no-speech': '没听到声音，靠近一点再说一次。',
+    'server': '手机的语音识别服务出错了（常见于没有 Google 服务的国产手机）。',
+    'client': '手机的语音识别服务没能正常启动。',
+    'language': '这部手机的语音识别服务不支持中文。',
+    'audio': '没检测到麦克风，或麦克风正被别的应用占用。',
   }[e] || '语音识别出错了，请用输入法自带的语音输入。';
-}
-/* 系统语音插件的报错文字 → 统一的错误代码 */
-function natErr(m){
-  m = String(m || '');
-  if(/permission/i.test(m)) return 'not-allowed';
-  if(/not available|unavailable|not implemented/i.test(m)) return 'no-service';
-  if(/network|server/i.test(m)) return 'network';
-  if(/busy/i.test(m)) return 'busy';
-  if(/audio/i.test(m)) return 'audio-capture';
-  return 'no-speech';
 }
 async function askMic(){
   if(NATIVE){
-    const p = await nat('SpeechRecognition', 'requestPermissions').catch(() => ({}));
-    return p.speechRecognition === 'granted' ? 'granted' : 'denied';
+    const p = await nat('RiheSpeech', 'requestMic').catch(() => ({}));
+    return p.mic === 'granted' ? 'granted' : 'denied';
   }
   if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return 'unsupported';
   try{ const s = await navigator.mediaDevices.getUserMedia({ audio:true }); s.getTracks().forEach(t => t.stop()); return 'granted' }
   catch(e){ return e.name === 'NotAllowedError' || e.name === 'SecurityError' ? 'denied' : 'error' }
 }
+function voiceBtn(d, inSheet){
+  const k = voiceKind();
+  if(k === 'hold') return `<button class="talk" data-talk="${d}"${inSheet ? ' data-insheet="1"' : ''}>${ICON.mic}按住 说话</button>`;
+  if(k === 'panel') return `<button class="talk" data-act="vpanel" data-d="${d}">${ICON.mic}点一下 说话</button>`;
+  return inSheet ? '' : `<button class="talk" data-act="evadd" data-d="${d}" data-ime="1">${ICON.mic}语音输入</button>`;
+}
 function evBar(d){
-  const voice = canTalk()
-    ? `<button class="talk" data-talk="${d}">${ICON.mic}按住 说话</button>`
-    : `<button class="talk" data-act="evadd" data-d="${d}" data-ime="1">${ICON.mic}语音输入</button>`;
+  const voice = voiceBtn(d, false);
   return `<div class="evbar">${voice}<button class="chip kb" data-act="evadd" data-d="${d}" aria-label="打字添加日程">${ICON.plus}</button></div>`;
 }
 function evCard(d){
@@ -1092,11 +1102,16 @@ function viewSet(){
     <div class="seg">${[['-1','怕冷'],['0','适中'],['1','怕热']].map(([v, n]) => `<button class="${String(settings.sens) === v ? 'on' : ''}" data-act="sens" data-v="${v}">${n}</button>`).join('')}</div>
   </section>
   <section class="card"><h2>语音添加日程</h2>
-    <p class="sub">${NATIVE && natSR === false ? '这部手机没有系统语音识别服务，点「语音输入」后用输入法自带的语音输入，效果一样。'
-      : !NATIVE && !SR ? `${browserName()}不支持网页内语音识别，点「语音输入」后用输入法自带的语音输入，效果一样。`
+    ${NATIVE ? `<p class="sub">说话的方式（按住说话不灵时，换成另外两种）</p>
+      <div class="seg">${['hold', 'panel', 'ime'].map(k => `<button class="${vmode === k ? 'on' : ''}" data-act="vmode" data-v="${k}">${VK_NAME[k]}</button>`).join('')}</div>
+      <p class="sub" style="margin-top:8px">${vmode === 'hold' && natSR === false ? `这部手机没有系统语音识别服务，${natPanel ? '会改用系统语音面板' : '会改用输入法的语音输入'}。`
+        : vmode === 'panel' && natPanel === '' ? '这部手机没有系统语音面板，会改用输入法的语音输入。'
+        : { hold:'按住按钮说话，边说边出字，松开后识别成日程；只点一下也行，说完再点一下。', panel:'点一下按钮，弹出系统自带的语音面板，说完自动回到日和。', ime:'点「语音输入」打开输入框，再点键盘上的麦克风说话。' }[vmode]}</p>
+      ${lastVoiceErr ? `<p class="sub">上次语音出错：${esc(lastVoiceErr)}</p>` : ''}`
+    : `<p class="sub">${!SR ? `${browserName()}不支持网页内语音识别，点「语音输入」后用输入法自带的语音输入，效果一样。`
       : srBroken ? `上次按住说话没成功（${esc(srBroken.e)}），现在会直接打开输入框，用输入法的语音输入。`
-      : '在日历或今日页「按住 说话」，松开后自动识别成日程，确认后保存。'}</p>
-    <div class="chips"><button class="chip" data-act="vtest">${ICON.mic}检测语音识别</button>${srBroken ? '<button class="chip" data-act="srreset">重新启用按住说话</button>' : ''}</div>
+      : '在日历或今日页「按住 说话」，松开后自动识别成日程，确认后保存。'}</p>`}
+    <div class="chips"><button class="chip" data-act="vtest">${ICON.mic}检测语音识别</button>${!NATIVE && srBroken ? '<button class="chip" data-act="srreset">重新启用按住说话</button>' : ''}</div>
     <ul class="tips vt" id="vtest" hidden></ul>
     <ul class="tips"><li>可以一次说好几件：“明天下午三点开会，周五晚上和朋友吃饭”。</li><li>能听懂：今天/明天/后天、周几、下周几、几号、几月几号、几天后、上午/下午/晚上几点。</li></ul>
   </section>
@@ -1143,27 +1158,35 @@ async function voiceTest(){
   vtBusy = true; el.hidden = false;
   const lines = [], show = () => { el.innerHTML = lines.map(l => `<li>${l}</li>`).join('') }, add = s => { lines.push(s); show() };
   if(NATIVE){
-    add('日和 App · 使用手机自带的语音识别服务');
-    const av = await nat('SpeechRecognition', 'available').catch(() => ({}));
-    natSR = !!av.available;
-    if(!natSR){ add('<b>这部手机没有系统语音识别服务。</b>' + esc(srAdvice('no-service'))); vtBusy = false; render(); return }
-    add('有系统语音识别服务');
+    const inf = await nat('RiheSpeech', 'info').catch(() => ({}));
+    natInfo = inf; natSR = !!inf.available; natPanel = inf.panel || '';
+    add(`手机：${esc(inf.device || '未知')}（安卓 SDK ${esc(inf.sdk || '?')}）`);
+    const svc = (inf.services || []).map(shortPkg);
+    add(svc.length ? `语音识别服务：${esc(svc.join('、'))}${inf.defaultService ? `；默认用 ${esc(shortPkg(inf.defaultService))}` : ''}` : '<b>没有系统语音识别服务</b>，按住说话用不了');
+    add(natPanel ? `系统语音面板：有（${esc(natPanel)}）` : '系统语音面板：没有');
     if(await askMic() !== 'granted'){ add('<b>麦克风没有被允许。</b>' + esc(PERM_HELP)); vtBusy = false; return }
     add('麦克风已允许');
-    add('<b>现在请说一句话</b>，比如“明天下午三点开会”…');
-    const stopT = setTimeout(() => nat('SpeechRecognition', 'stop').catch(() => {}), 6000);
+    if(!natSR){ add(`<b>建议：</b>把说话方式换成「${natPanel ? '系统语音面板' : '输入法语音'}」。`); vtBusy = false; render(); return }
+    add('<b>现在请说一句话</b>，比如“明天下午三点开会”…（6 秒）');
+    const t0 = Date.now(); let ready = false, part = '';
+    const h1 = await natOn('RiheSpeech', 'ready', () => { ready = true });
+    const h2 = await natOn('RiheSpeech', 'partial', o => { part = o.text; lines[lines.length - 1] = `正在听：“${esc(part)}”`; show() });
+    const stopT = setTimeout(() => nat('RiheSpeech', 'stop').catch(() => {}), 6000);
+    let ok = false;
     try{
-      const r = await nat('SpeechRecognition', 'start', { language:'zh-CN', maxResults:1, partialResults:false, popup:false });
-      const got = (r.matches || [])[0] || '';
-      lines.pop();
-      if(got){ add(`<b>识别成功：</b>“${esc(got)}”。按住说话可以用了。`); srBroken = null; try{ localStorage.removeItem('hiyori.srbroken') }catch(_){} }
+      const r = await nat('RiheSpeech', 'start', { language:'zh-CN' });
+      const got = r.text || part; lines.pop();
+      if(got){ ok = true; add(`<b>识别成功：</b>“${esc(got)}”。按住说话可以用了。`) }
       else add('<b>没听清</b>，再试一次。');
     }catch(e){
-      const err = natErr(e && e.message); lines.pop();
-      add(`<b>识别失败</b>（${esc(e && e.message || err)}）：${esc(srAdvice(err))}`);
-      if(['network','no-service'].includes(err)) markBroken(err);
+      lines.pop();
+      const err = (e && e.code) || 'server';
+      add(`<b>识别失败</b>（${esc(e && e.message || err)}${ready ? '' : `，${((Date.now() - t0) / 1000).toFixed(1)} 秒，还没开始听就结束了`}）：${esc(srAdvice(err === 'no-speech' && !ready ? 'server' : err))}`);
+      lastVoiceErr = (e && e.message || err) + ' · ' + new Date().toLocaleString('zh-CN', { hour12:false }); LS.set('hiyori.vlasterr', lastVoiceErr);
     }
-    clearTimeout(stopT); vtBusy = false; return;
+    clearTimeout(stopT); [h1, h2].forEach(h => h && h.remove && h.remove());
+    if(!ok) add(`<b>建议：</b>把上面的说话方式换成「${natPanel ? '系统语音面板' : '输入法语音'}」${natPanel ? '，或「输入法语音」' : ''}。`);
+    vtBusy = false; return;
   }
   add(`浏览器：${esc(browserName())}${window.matchMedia('(display-mode: standalone)').matches ? '（桌面图标打开）' : ''}`);
   if(!SR){ add('这个浏览器没有网页语音识别功能。<b>请用输入法的语音输入</b>：点「语音输入」，再点键盘上的麦克风。'); vtBusy = false; return }
@@ -1217,10 +1240,11 @@ function renderSheet(){
   if(s.mode === 'add'){
     body = `<h3>添加日程</h3><p class="sub">默认记在 ${mdw(s.date)}；说了日期就按你说的来。</p>
       <textarea id="evText" class="ta" rows="3" placeholder="例如：明天下午三点和小王开会，周五晚上去健身">${esc(s.text)}</textarea>
-      ${s.why ? `<p class="why2">${esc(s.why)}</p>` : ''}
-      ${canTalk() ? '<p class="hint">可以直接打字，也可以按住下面的按钮说话。</p>'
+      ${s.why ? `<div class="why2">${esc(s.why)}${s.fix ? `<div class="chips">${natPanel !== '' ? '<button class="chip" data-act="vuse" data-v="panel">改用系统语音面板</button>' : ''}<button class="chip" data-act="vuse" data-v="ime">改用输入法语音</button><button class="chip" data-act="vuse" data-v="hold">下次还用按住说话</button></div>` : ''}</div>` : ''}
+      ${voiceKind() === 'hold' ? '<p class="hint">可以直接打字，也可以按住下面的按钮说话（点一下也行，说完再点一下）。</p>'
+        : voiceKind() === 'panel' ? '<p class="hint">可以直接打字，也可以点下面的按钮，用系统语音面板说话。</p>'
         : `<div class="ime"><b>用输入法的语音输入</b><span>键盘弹出后，点键盘上的麦克风（有的输入法是长按空格）说出日程，说完下面会自动拆成一条条日程。</span></div>`}
-      ${canTalk() ? `<div class="evbar"><button class="talk" data-talk="${s.date}" data-insheet="1">${ICON.mic}按住 说话</button></div>` : ''}
+      ${voiceKind() !== 'ime' ? `<div class="evbar">${voiceBtn(s.date, true)}</div>` : ''}
       <div class="pitems" id="pitems">${pItems()}</div>
       <div class="sheetbtns"><button class="chip" data-act="sheetclose">取消</button><button class="btn" id="addBtn" data-act="padd" ${s.items.length ? '' : 'disabled'}>${addBtnText()}</button></div>`;
   } else {
@@ -1238,30 +1262,58 @@ const talkEl = document.getElementById('talk');
 function talkShow(on){ talkEl.classList.toggle('on', on); talkEl.classList.toggle('cancel', on && recCancel); if(recBtn) recBtn.classList.toggle('hold', on) }
 function talkUpdate(){
   document.getElementById('talkText').textContent = recText || '正在听…';
-  document.getElementById('talkTip').textContent = recCancel ? '松开手指，取消这次' : '松开 识别 · 上滑 取消';
+  document.getElementById('talkTip').textContent = recCancel ? '松开手指，取消这次' : rec && rec.toggle ? '说完 点一下屏幕 结束' : '松开 识别 · 上滑 取消';
   talkEl.classList.toggle('cancel', recCancel);
+}
+/* 识别出的文字：弹层开着就接在后面，没开就打开弹层 */
+function addVoiceText(d, text){
+  if(state.sheet && state.sheet.mode === 'add'){
+    const s = state.sheet; s.text = (s.text ? s.text.replace(/[，,\s]*$/, '，') : '') + text;
+    s.items = parseSchedule(s.text, todayStr(), s.date); s.why = ''; s.fix = false; renderSheet();
+  } else openAdd(d, text);
+}
+/* 按住说话在这部手机上不行：说明真实原因，并给出两个替代办法 */
+function voiceFail(d, err, msg){
+  lastVoiceErr = (msg || err) + ' · ' + new Date().toLocaleString('zh-CN', { hour12:false });
+  LS.set('hiyori.vlasterr', lastVoiceErr);
+  openAdd(d, state.sheet && state.sheet.mode === 'add' ? state.sheet.text : '', `按住说话没成功（${msg || err}）：${srAdvice(err)}`);
+  state.sheet.fix = true; renderSheet();
+}
+/* 系统自带的语音输入面板（点一下弹出，说完自动返回文字） */
+async function voicePanel(d){
+  try{
+    const r = await nat('RiheSpeech', 'popup', { language:'zh-CN', prompt:'说出你的日程' });
+    const t = String(r.text || '').trim();
+    if(t) addVoiceText(d, t); else toast('没听清，再说一次吧');
+  }catch(e){
+    const code = e && e.code;
+    if(code === 'cancelled') return;
+    if(code === 'no-panel'){ natPanel = ''; setVmode('ime'); render(); openAdd(d, '', '这部手机没有系统语音面板，已改用输入法的语音输入。'); return }
+    toast('系统语音面板没有识别出文字，再试一次吧');
+  }
 }
 function srMsg(e){
   return { 'not-allowed':'需要允许使用麦克风；也可以用输入法的语音输入', 'service-not-allowed':'这里用不了网页语音，请用输入法的语音输入',
     'network':'语音服务连不上，请用输入法的语音输入', 'no-speech':'没听清，再说一次吧', 'audio-capture':'没找到麦克风' }[e] || '语音识别出错了，可以改用打字';
 }
-/* App 里：用手机系统的语音识别服务。按住开始，松开时停止并拿到整句结果 */
+/* App 里：用手机系统的语音识别服务。边说边显示，松开（或再点一下）时停止并拿到整句 */
+let natFails = 0;
 async function startTalkNative(){
   const me = rec = { native:true };
   talkUpdate(); talkShow(true);
-  const p = await nat('SpeechRecognition', 'checkPermissions').catch(() => ({}));
-  if(p.speechRecognition !== 'granted'){
+  const p = await nat('RiheSpeech', 'checkMic').catch(() => ({}));
+  if(p.mic !== 'granted'){
     rec = null; talkShow(false);
-    if(await askMic() === 'granted') toast('已经允许使用麦克风，请再按住说一次');
+    if(await askMic() === 'granted') toast('已经允许使用麦克风，请再按一次说话');
     else openAdd(recDate, '', PERM_HELP + ' 现在可以先用输入法的语音输入。');
     return;
   }
-  if(rec !== me) return;                       // 权限检查期间已经松手
+  if(rec !== me) return;                       // 权限检查期间已经取消
   if(me.released){ rec = null; talkShow(false); toast('按住按钮说话，说完松开'); return }
-  me.started = true;
-  nat('SpeechRecognition', 'start', { language:'zh-CN', maxResults:1, partialResults:false, popup:false })
-    .then(r => { if(rec === me){ recText = (r.matches || [])[0] || ''; endTalk() } })
-    .catch(err => { if(rec === me){ recErr = natErr(err && err.message); endTalk() } });
+  me.started = true; me.t0 = Date.now();
+  nat('RiheSpeech', 'start', { language:'zh-CN' })
+    .then(r => { if(rec === me){ recText = String(r.text || recText); endTalk() } })
+    .catch(err => { if(rec === me){ recErr = (err && err.code) || 'server'; me.msg = err && err.message; endTalk() } });
 }
 function startTalk(btn, e){
   recBtn = btn; recDate = btn.dataset.talk; recText = ''; recErr = ''; recCancel = false; recY = e.clientY; recT0 = Date.now();
@@ -1282,50 +1334,66 @@ function endTalk(){
   if(!r.native) try{ r.abort() }catch(_){}
   const text = recText.trim();
   if(recCancel) return;
+  if(r.native && text) natFails = 0;
   if(!text){
     if(Date.now() - recT0 < 500 && !recErr){ toast('按住按钮说话，说完松开'); return }
-    const err = recErr || 'no-speech', d = recDate;
+    let err = recErr || 'no-speech';
+    const d = recDate;
+    if(r.native){
+      /* 一开始就报"没听到"（还没准备好听），或连续两次都这样，多半是这部手机的识别服务本身不工作 */
+      const instant = err === 'no-speech' && !r.ready && Date.now() - (r.t0 || recT0) < 2500;
+      if(err === 'no-speech') natFails++;
+      if(instant || natFails >= 2 || ['network','server','client','language','audio','no-service'].includes(err)){
+        natFails = 0;
+        if(err === 'no-service') natSR = false;
+        voiceFail(d, err === 'no-speech' ? 'server' : err, r.msg || (instant ? '识别服务没有开始听就结束了' : '连续两次没有识别出文字'));
+        return;
+      }
+      if(err === 'busy' || err === 'cancelled'){ toast(srAdvice('busy')); return }
+    }
     if(err === 'not-allowed'){
       /* 先用麦克风接口把浏览器的权限弹窗叫出来；允许了就让用户再按一次 */
       askMic().then(p => {
         if(p === 'granted') toast('已经拿到麦克风权限，请再按住说一次');
         else { markBroken('not-allowed'); openAdd(d, '', PERM_HELP + ' 现在可以先用输入法的语音输入。') }
       });
-    } else if(err === 'no-service'){
-      natSR = false; openAdd(d, '', srAdvice(err)); render();
     } else if(['service-not-allowed','network','language-not-supported'].includes(err)){
       markBroken(err); openAdd(d, '', srAdvice(err) + ' 以后会直接打开输入框，可在「设置」里重新检测。');
     } else toast(srMsg(err));
     return;
   }
-  if(state.sheet && state.sheet.mode === 'add'){
-    const s = state.sheet; s.text = (s.text ? s.text.replace(/[，,\s]*$/, '，') : '') + text;
-    s.items = parseSchedule(s.text, todayStr(), s.date); renderSheet();
-  } else openAdd(recDate, text);
+  addVoiceText(recDate, text);
 }
 document.addEventListener('pointerdown', e => {
+  /* 点一下开始的模式：说完再点一下屏幕任何地方就结束 */
+  if(rec && rec.toggle){ e.preventDefault(); stopTalk(null, true); return }
   const b = e.target.closest('[data-talk]'); if(!b) return;
   e.preventDefault();
   startTalk(b, e);
 });
-document.addEventListener('pointermove', e => { if(rec){ const c = e.clientY < recY - 70; if(c !== recCancel){ recCancel = c; talkUpdate() } } });
-const stopTalk = () => {
+document.addEventListener('pointermove', e => { if(rec && !rec.toggle){ const c = e.clientY < recY - 70; if(c !== recCancel){ recCancel = c; talkUpdate() } } });
+const stopTalk = (e, force) => {
   if(!rec) return;
+  if(rec.toggle && !force && !recCancel) return;          // 点一下模式下，抬手不算结束
+  if(!force && !recCancel && !rec.toggle && Date.now() - recT0 < 450){
+    /* 只是点了一下：不当成取消，而是继续听，等再点一下结束 */
+    rec.toggle = true; talkUpdate(); return;
+  }
   if(rec.native){
     const me = rec; if(me.released) return;
     me.released = true;
     if(!me.started) return;                     // 还在等权限，交给 startTalkNative 处理
-    if(recCancel){ rec = null; talkShow(false); nat('SpeechRecognition', 'stop').catch(() => {}); return }
+    if(recCancel){ rec = null; talkShow(false); nat('RiheSpeech', 'cancel').catch(() => {}); return }
     document.getElementById('talkTip').textContent = '识别中…';
-    nat('SpeechRecognition', 'stop').catch(() => {});
-    setTimeout(() => { if(rec === me) endTalk() }, 8000);   // 服务一直不回话就放弃
+    nat('RiheSpeech', 'stop').catch(() => {});
+    setTimeout(() => { if(rec === me) endTalk() }, 6000);   // 服务一直不回话：有边说边出的文字就用它
     return;
   }
   try{ rec.stop() }catch(_){ endTalk() }
   setTimeout(() => { if(rec) endTalk() }, 1500);
 };
-document.addEventListener('pointerup', stopTalk);
-document.addEventListener('pointercancel', stopTalk);
+document.addEventListener('pointerup', e => stopTalk(e));
+document.addEventListener('pointercancel', e => stopTalk(e));
 document.addEventListener('contextmenu', e => { if(e.target.closest('[data-talk]')) e.preventDefault() });
 
 /* ---------- 日程提醒和早晨穿搭推送（只在安卓 App 里） ---------- */
@@ -1428,7 +1496,12 @@ async function exportNative(json, name){
 function initNative(){
   if(!NATIVE) return;
   nat('App', 'getInfo').then(i => { appVer = i.version || ''; if(state.tab === 'set') render() }).catch(() => {});
-  nat('SpeechRecognition', 'available').then(r => { const v = !!r.available; if(v !== natSR){ natSR = v; render() } }).catch(() => { natSR = false; render() });
+  nat('RiheSpeech', 'info').then(r => {
+    natInfo = r; const v = !!r.available, p = r.panel || '';
+    if(v !== natSR || p !== natPanel){ natSR = v; natPanel = p; render() }
+  }).catch(() => { natSR = false; natPanel = ''; render() });
+  natOn('RiheSpeech', 'ready', () => { if(rec && rec.native) rec.ready = true });
+  natOn('RiheSpeech', 'partial', o => { if(rec && rec.native && o && o.text){ recText = o.text; talkUpdate() } });
   nat('LocalNotifications', 'createChannel', { id:'rihe-ev', name:'日程提醒', description:'日程到点提醒', importance:4, visibility:1, vibration:true }).catch(() => {});
   nat('LocalNotifications', 'createChannel', { id:'rihe-am', name:'早晨穿搭', description:'每天早上的穿搭和日程', importance:3, visibility:1 }).catch(() => {});
   natOn('LocalNotifications', 'localNotificationActionPerformed', a => {
@@ -1557,6 +1630,16 @@ document.addEventListener('click', e => {
       () => toast('没能获取定位，请直接搜索城市'), { timeout:10000, maximumAge:3600e3 });
   }
   else if(a === 'vtest') voiceTest();
+  else if(a === 'vmode'){ setVmode(b.dataset.v); render(); toast('说话方式：' + VK_NAME[b.dataset.v]) }
+  else if(a === 'vpanel') voicePanel(b.dataset.d);
+  else if(a === 'vuse'){
+    const v = b.dataset.v, s = state.sheet; setVmode(v); natFails = 0;
+    if(s){ s.why = ''; s.fix = false; renderSheet() }
+    render();
+    if(v === 'panel' && s) voicePanel(s.date);
+    else if(v === 'ime'){ const ta = document.getElementById('evText'); if(ta) ta.focus(); toast('点键盘上的麦克风说话') }
+    else toast('下次还用按住说话');
+  }
   else if(a === 'srreset'){ srBroken = null; try{ localStorage.removeItem('hiyori.srbroken') }catch(_){} render(); toast('已重新启用按住说话') }
   else if(a === 'rmon' || a === 'rmam'){
     const k = a === 'rmon' ? 'on' : 'morning', on = !rmOpt()[k];
