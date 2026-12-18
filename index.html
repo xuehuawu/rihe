@@ -119,7 +119,16 @@ h1 .wkd{font-size:18px;font-weight:400;color:var(--mute);margin-left:4px}
 .evb{flex:1;display:flex;align-items:baseline;gap:12px;text-align:left;padding:12px 0;min-height:48px}
 .et{flex:none;width:3em;font-size:14px;color:var(--peach-t);font-variant-numeric:tabular-nums;font-weight:600}
 .et.all{color:var(--mute);font-weight:400}
+.et i{display:block;font-style:normal;font-weight:400;font-size:12px;color:var(--mute)}
 .ex{font-size:15.5px;line-height:1.4}
+.ex small{display:block;font-size:12px;color:var(--mute);margin-top:1px}
+.pit .f3{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) minmax(0,1fr);gap:6px;margin-top:8px}
+.pit .f3 input{padding:0 6px;font-size:15px}
+.ptag{font-size:12.5px;color:var(--peach-t);margin-top:6px}
+.ef select{width:100%;height:42px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);padding:0 8px;font-size:15px;color:var(--ink)}
+.ef label{display:grid;gap:4px;font-size:12.5px;color:var(--mute)}
+.ef .f3{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) minmax(0,1fr);gap:8px}
+.ef .f3 input{padding:0 6px;font-size:15px}
 .done .ex{text-decoration:line-through;color:var(--mute)}
 .evempty{color:var(--mute);font-size:14.5px;margin:10px 0 4px}
 .evbar{display:flex;gap:8px;margin-top:12px}
@@ -291,6 +300,37 @@ const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`
 const parse = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m-1, d) };
 const addDays = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); return ymd(d) };
 
+/* ---------- 农历（用浏览器自带的中国农历换算） ---------- */
+const LF = (() => { try{ return new Intl.DateTimeFormat('zh-CN-u-ca-chinese', { month:'long', day:'numeric' }) }catch(e){ return null } })();
+const LMN = {'正月':1,'一月':1,'二月':2,'三月':3,'四月':4,'五月':5,'六月':6,'七月':7,'八月':8,'九月':9,'十月':10,'十一月':11,'冬月':11,'十二月':12,'腊月':12};
+const NUMS = ['','一','二','三','四','五','六','七','八','九','十'];
+const LDN = Array.from({ length:30 }, (_, i) => { const d = i + 1; return d <= 10 ? '初' + NUMS[d] : d < 20 ? '十' + NUMS[d - 10] : d === 20 ? '二十' : d < 30 ? '廿' + NUMS[d - 20] : '三十' });
+const LMNAME = m => ({ 1:'正月', 11:'冬月', 12:'腊月' }[m] || NUMS[m] + '月');
+const lunarCache = {};
+function lunar(s){
+  if(!LF) return null;
+  if(lunarCache[s]) return lunarCache[s];
+  try{
+    const ps = LF.formatToParts(parse(s)), mv = (ps.find(p => p.type === 'month') || {}).value || '', dv = (ps.find(p => p.type === 'day') || {}).value || '';
+    const leap = mv.startsWith('闰'), base = mv.replace('闰', ''), m = LMN[base];
+    let d = parseInt(dv, 10); if(isNaN(d)) d = LDN.indexOf(dv) + 1;
+    if(!m || !d) return null;
+    return lunarCache[s] = { m, d, leap, mName:(leap ? '闰' : '') + LMNAME(m), dName:LDN[d - 1] };
+  }catch(e){ return null }
+}
+/* 从 from 起（含当天）找下一个农历 m 月 d 日；小月没有三十就用廿九 */
+function lunarNext(m, d, from){
+  let alt = null;
+  for(let i = 0; i < 400; i++){
+    const s = addDays(from, i), lu = lunar(s);
+    if(!lu || lu.leap || lu.m !== m) continue;
+    if(lu.d === d) return s;
+    if(d === 30 && lu.d === 29 && !alt){ const nx = lunar(addDays(s, 1)); if(nx && nx.m !== m) alt = s }
+    if(alt && lu.d < 29) return alt;
+  }
+  return alt;
+}
+
 /* ---------- 中文日程解析：把一句话拆成 [{date, time, title}] ---------- */
 const CN = { '零':0, '〇':0, '一':1, '二':2, '两':2, '三':3, '四':4, '五':5, '六':6, '七':7, '八':8, '九':9 };
 function cnNum(s){
@@ -319,11 +359,37 @@ const WDN = { '一':1, '二':2, '三':3, '四':4, '五':5, '六':6, '日':7, '�
 
 function validDate(y, m, d){ const x = new Date(y, m - 1, d); return x.getFullYear() === y && x.getMonth() === m - 1 && x.getDate() === d ? ymd(x) : null }
 
+const LDAY = '初[一二三四五六七八九十]|廿[一二三四五六七八九]|[二三]十|十[一二三四五六七八九]?|[一二三四五六七八九]|\\d{1,2}';
+const nextWd = (today, wd) => { const tdow = (parse(today).getDay() + 6) % 7 + 1; return addDays(today, (wd - tdow + 7) % 7) };
 function parseClause(s, today){
   const t = parse(today), tdow = (t.getDay() + 6) % 7 + 1;
-  let rest = ' ' + s + ' ', date = null, time = null, period = null, m;
+  let rest = ' ' + s + ' ', date = null, time = null, end = null, period = null, rep = null, rem = null, lun = false, m;
   const cut = str => { rest = rest.replace(str, ' ') };
-  if((m = rest.match(/(?:(\d{4})年)?(\d{1,2})月(\d{1,2})[日号]?/))){
+  /* 提前多久提醒 */
+  if((m = rest.match(/提前\s*(半|[\d一两二三四五六七八九十]+)\s*个?\s*(分钟|分|小时|钟头|天)钟?\s*(?:提醒我?|通知我?|叫我)?/))){
+    const n = m[1] === '半' ? .5 : cnNum(m[1]);
+    if(!isNaN(n)){ rem = Math.round(n * (m[2] === '天' ? 1440 : /小时|钟头/.test(m[2]) ? 60 : 1)); cut(m[0]) }
+  }
+  /* 重复：每天 / 工作日 / 每周几 / 隔周 / 每月几号 / 每年 */
+  if((m = rest.match(/每个?工作日|工作日每天|每(?:个)?(?:周|星期)一到(?:周|星期)?五/))){ rep = 'wd'; date = tdow <= 5 ? today : nextWd(today, 1); cut(m[0]) }
+  else if((m = rest.match(/每天|每日|天天/))){ rep = 'd'; date = today; cut(m[0]) }
+  else if((m = rest.match(/(?:每两|每隔一|隔)个?(?:周|星期|礼拜)(?:的)?([一二三四五六日天1-7])?/))){ rep = '2w'; date = m[1] ? nextWd(today, WDN[m[1]]) : today; cut(m[0]) }
+  else if((m = rest.match(/每个?(?:周|星期|礼拜)([一二三四五六日天1-7])/))){ rep = 'w'; date = nextWd(today, WDN[m[1]]); cut(m[0]) }
+  else if((m = rest.match(/每个?月(?:的)?(\d{1,2})[日号]?/))){
+    rep = 'm'; const dd = +m[1];
+    for(let i = 0; i < 13 && !date; i++){ const x = new Date(t.getFullYear(), t.getMonth() + i, 1), v = validDate(x.getFullYear(), x.getMonth() + 1, dd); if(v && v >= today) date = v }
+    cut(m[0]);
+  }
+  else if((m = rest.match(/每年(?:的)?(农历|阴历)?/))){ rep = m[1] ? 'ly' : 'y'; cut(m[0]) }
+  /* 农历日期：农历八月十五、腊月初八、正月十五 */
+  if(!date && (m = rest.match(new RegExp(`(农历|阴历)?(正|腊|冬|\\d{1,2})月(${LDAY})[日号]?`)))
+     && (m[1] || /[正腊冬]/.test(m[2]) || /^[初廿]/.test(m[3]) || rep === 'ly')){
+    const lm = { '正':1, '冬':11, '腊':12 }[m[2]] || +m[2];
+    let ld = LDN.indexOf(m[3]) + 1; if(!ld) ld = /^\d+$/.test(m[3]) ? +m[3] : cnNum(m[3]);
+    const x = lm >= 1 && lm <= 12 && ld >= 1 && ld <= 30 ? lunarNext(lm, ld, today) : null;
+    if(x){ date = x; lun = true; if(rep === 'y') rep = 'ly'; cut(m[0]) }
+  }
+  if(!date && (m = rest.match(/(?:(\d{4})年)?(\d{1,2})月(\d{1,2})[日号]?/))){
     let y = m[1] ? +m[1] : t.getFullYear();
     date = validDate(y, +m[2], +m[3]);
     if(date && !m[1] && date < today) date = validDate(y + 1, +m[2], +m[3]);
@@ -357,17 +423,30 @@ function parseClause(s, today){
   }
   if(date) rest = rest.replace(/[到至~-]\s*\d{1,2}[日号]/, ' ');
   if((m = rest.match(/(凌晨|清晨|早上|早晨|一早|上午|中午|下午|傍晚|晚上|夜里|夜间)(?![茶饭觉])/))){ period = PERIOD[m[1]]; cut(m[0]) }
-  let h = null, mi = 0;
-  if((m = rest.match(/(\d{1,2}):(\d{2})/))){ h = +m[1]; mi = +m[2]; cut(m[0]) }
+  let h = null, mi = 0, h2 = null, mi2 = 0, period2 = null;
+  const minOf = (colon, w) => colon ? +colon : w === '半' ? 30 : w === '一刻' ? 15 : w === '三刻' ? 45 : w ? parseInt(w, 10) : 0;
+  /* 时间段：三点到五点、14:00-16:00、上午十点到下午两点 */
+  if((m = rest.match(/(\d{1,2})(?::(\d{2})|[点时](半|一刻|三刻|\d{1,2}分?)?)?\s*(?:到|至|~|-|—|－)\s*(凌晨|早上|上午|中午|下午|傍晚|晚上)?(\d{1,2})(?::(\d{2})|[点时](半|一刻|三刻|\d{1,2}分?)?)钟?/))){
+    h = +m[1]; mi = minOf(m[2], m[3]); h2 = +m[5]; mi2 = minOf(m[6], m[7]); period2 = m[4] ? PERIOD[m[4]] : null; cut(m[0]);
+  }
+  else if((m = rest.match(/(\d{1,2}):(\d{2})/))){ h = +m[1]; mi = +m[2]; cut(m[0]) }
   else if((m = rest.match(/(\d{1,2})[点时](?:(半)|(一刻)|(三刻)|(\d{1,2})分?)?钟?/))){
     h = +m[1]; mi = m[2] ? 30 : m[3] ? 15 : m[4] ? 45 : m[5] ? +m[5] : 0; cut(m[0]);
   }
+  const adj = (h, per) => {
+    if(per === 'pm' || per === 'dusk' || per === 'eve'){ if(h < 12) h += 12; else if(h === 12 && per === 'eve') h = 0 }
+    else if(per === 'noon'){ if(h <= 3) h += 12 }
+    else if(!per && h >= 1 && h <= 6) h += 12;
+    return h === 24 ? 0 : h;
+  };
   if(h != null && h <= 24 && mi < 60){
-    if(period === 'pm' || period === 'dusk' || period === 'eve'){ if(h < 12) h += 12; else if(h === 12 && period === 'eve') h = 0 }
-    else if(period === 'noon'){ if(h <= 3) h += 12 }
-    else if(!period && h >= 1 && h <= 6) h += 12;
-    if(h === 24) h = 0;
+    h = adj(h, period);
     time = `${pad(h)}:${pad(mi)}`;
+    if(h2 != null && h2 <= 24 && mi2 < 60){
+      let e = adj(h2, period2 || (period && period !== 'noon' ? period : null));
+      if(!period2 && e * 60 + mi2 <= h * 60 + mi && e < 12) e += 12;
+      if(e * 60 + mi2 > h * 60 + mi) end = `${pad(e)}:${pad(mi2)}`;
+    }
   } else if(period) time = PDEF[period];
   let title = rest.replace(/\s+/g, '')
     .replace(/^(?:嗯|呃|那个|就是)+/, '')
@@ -377,7 +456,7 @@ function parseClause(s, today){
     .replace(/^(?:有个|有一个|有)(?=\S{2,})/, '')
     .replace(/^[的,，、.。:]+/, '')
     .replace(/[了吧啊呢哦呀嘛哈,，.。!！?？]+$/, '');
-  return { date, time, title };
+  return { date, time, title, end, rep, rem, lun };
 }
 
 function parseSchedule(text, today, defDate){
@@ -386,11 +465,22 @@ function parseSchedule(text, today, defDate){
   for(const p of parts){
     const c = parseClause(p, today);
     if(c.date) lastDate = c.date;
-    if(!c.title){ if(c.date || c.time) carry = { date:c.date, time:c.time }; continue }
-    const date = c.date || (carry && carry.date) || lastDate || defDate || today;
-    const time = c.time || (carry && carry.time) || '';
+    if(!c.title){
+      /* 单独一句"提前半小时提醒我"：给上一条日程加提醒 */
+      if(c.rem != null && !c.date && !c.time && !c.rep && out.length){ out[out.length - 1].m = c.rem; continue }
+      if(c.date || c.time || c.rep || c.rem != null) carry = { date:c.date, time:c.time, end:c.end, rep:c.rep, rem:c.rem };
+      continue;
+    }
+    const cr = carry || {};
+    const date = c.date || cr.date || lastDate || defDate || today;
+    const time = c.time || cr.time || '';
+    const it = { d:date, t:time, x:c.title }, end = c.end || (!c.time && cr.end), rep = c.rep || cr.rep, rem = c.rem != null ? c.rem : cr.rem;
+    if(end && time) it.e = end;
+    if(rep) it.r = rep;
+    if(rem != null) it.m = rem;
+    if(c.lun && c.date) it.l = 1;
     carry = null;
-    out.push({ d:date, t:time, x:c.title });
+    out.push(it);
   }
   return out;
 }
@@ -445,24 +535,7 @@ const SENS = { '-1':-3, '0':0, '1':2 };
 const WCODE = {0:'晴',1:'晴间多云',2:'多云',3:'阴',45:'雾',48:'雾凇',51:'毛毛雨',53:'毛毛雨',55:'毛毛雨',56:'冻毛毛雨',57:'冻毛毛雨',61:'小雨',63:'中雨',65:'大雨',66:'冻雨',67:'冻雨',71:'小雪',73:'中雪',75:'大雪',77:'雪粒',80:'阵雨',81:'阵雨',82:'强阵雨',85:'阵雪',86:'阵雪',95:'雷阵雨',96:'雷阵雨',99:'雷阵雨'};
 const wkind = c => c == null ? 'cloud' : c <= 1 ? 'sun' : c <= 3 ? 'cloud' : c <= 48 ? 'fog' : ((c >= 71 && c <= 77) || c === 85 || c === 86) ? 'snow' : 'rain';
 
-/* ---------- 农历、节气、节日 ---------- */
-const LF = (() => { try{ return new Intl.DateTimeFormat('zh-CN-u-ca-chinese', { month:'long', day:'numeric' }) }catch(e){ return null } })();
-const LMN = {'正月':1,'一月':1,'二月':2,'三月':3,'四月':4,'五月':5,'六月':6,'七月':7,'八月':8,'九月':9,'十月':10,'十一月':11,'冬月':11,'十二月':12,'腊月':12};
-const NUMS = ['','一','二','三','四','五','六','七','八','九','十'];
-const LDN = Array.from({ length:30 }, (_, i) => { const d = i + 1; return d <= 10 ? '初' + NUMS[d] : d < 20 ? '十' + NUMS[d - 10] : d === 20 ? '二十' : d < 30 ? '廿' + NUMS[d - 20] : '三十' });
-const lunarCache = {};
-function lunar(s){
-  if(!LF) return null;
-  if(lunarCache[s]) return lunarCache[s];
-  try{
-    const ps = LF.formatToParts(parse(s)), mv = (ps.find(p => p.type === 'month') || {}).value || '', dv = (ps.find(p => p.type === 'day') || {}).value || '';
-    const leap = mv.startsWith('闰'), base = mv.replace('闰', ''), m = LMN[base];
-    let d = parseInt(dv, 10); if(isNaN(d)) d = LDN.indexOf(dv) + 1;
-    if(!m || !d) return null;
-    const name = (leap ? '闰' : '') + ({ 1:'正月', 11:'冬月', 12:'腊月' }[m] || base);
-    return lunarCache[s] = { m, d, leap, mName:name, dName:LDN[d - 1] };
-  }catch(e){ return null }
-}
+/* ---------- 节气、节日（农历换算在上面的解析部分） ---------- */
 const SOLAR_F = {'1-1':'元旦','2-14':'情人节','3-8':'妇女节','5-1':'劳动节','6-1':'儿童节','10-1':'国庆节','12-24':'平安夜','12-25':'圣诞节'};
 const LUNAR_F = {'1-1':'春节','1-15':'元宵节','5-5':'端午节','7-7':'七夕','8-15':'中秋节','9-9':'重阳节','12-8':'腊八'};
 const TERMS = ['小寒','大寒','立春','雨水','惊蛰','春分','清明','谷雨','立夏','小满','芒种','夏至','小暑','大暑','立秋','处暑','白露','秋分','寒露','霜降','立冬','小雪','大雪','冬至'];
@@ -558,11 +631,62 @@ function upd(d, patch){
   LS.set(K.rec, records);
 }
 const complete = d => { const r = records[d] || {}; return r.sleepH != null && r.sleepQ != null && !!r.mood };
-const evOf = d => (events[d] || []).slice().sort((a, b) => (a.t || '').localeCompare(b.t || ''));
-const evOpen = d => (events[d] || []).filter(e => !e.done).length;
-function saveEv(){ for(const k in events) if(!events[k].length) delete events[k]; LS.set(K.ev, events); syncReminders() }
-function addEv(d, t, x){ if(!events[d]) events[d] = []; events[d].push({ id:Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t:t || '', x, done:false }) }
-function findEv(d, id){ return (events[d] || []).find(e => e.id === id) }
+/* 日程：{ id, t 开始, e 结束, x 内容, done, rep 重复, until 重复截止, dn 重复日程每次的完成 {日期:true}, sk 跳过的日期, rem 提前几分钟提醒（-1 不提醒，不写=跟随设置） }
+   重复日程只存一条，放在第一次的日期下，其他日期按规则算出来 */
+const REP_N = { d:'每天', wd:'工作日', w:'每周', '2w':'每两周', m:'每月', y:'每年', ly:'每年农历' };
+const REM_OPTS = [['', '跟随设置'], ['-1', '不提醒'], ['0', '准时'], ['5', '5 分钟前'], ['10', '10 分钟前'], ['30', '30 分钟前'], ['60', '1 小时前'], ['120', '2 小时前'], ['1440', '1 天前']];
+let repCache = null;
+function repList(){
+  if(!repCache){ repCache = []; for(const d in events) for(const e of events[d]) if(e.rep) repCache.push({ d, e }) }
+  return repCache;
+}
+function occurs(d0, e, d){
+  if(d < d0 || (e.until && d > e.until) || (e.sk && e.sk[d])) return false;
+  if(d === d0) return true;
+  const a = parse(d0), b = parse(d);
+  switch(e.rep){
+    case 'd': return true;
+    case 'wd': { const w = b.getDay(); return w >= 1 && w <= 5 }
+    case 'w': return a.getDay() === b.getDay();
+    case '2w': return a.getDay() === b.getDay() && Math.round((b - a) / 864e5) % 14 === 0;
+    case 'm': return a.getDate() === b.getDate();
+    case 'y': return a.getDate() === b.getDate() && a.getMonth() === b.getMonth();
+    case 'ly': { const x = lunar(d0), y = lunar(d); return !!(x && y && !y.leap && x.m === y.m && x.d === y.d) }
+  }
+  return false;
+}
+const occView = (e, d0, d) => Object.assign({}, e, { done:!!(e.dn && e.dn[d]), src:d0 });
+function evOf(d){
+  const list = [];
+  for(const e of events[d] || []) if(!e.rep) list.push(e); else if(occurs(d, e, d)) list.push(occView(e, d, d));
+  for(const { d:d0, e } of repList()) if(d0 !== d && occurs(d0, e, d)) list.push(occView(e, d0, d));
+  return list.sort((a, b) => (a.t || '').localeCompare(b.t || ''));
+}
+const evOpen = d => evOf(d).filter(e => !e.done).length;
+function saveEv(){ for(const k in events) if(!events[k].length) delete events[k]; repCache = null; LS.set(K.ev, events); syncReminders() }
+function addEv(d, t, x, o){
+  o = o || {};
+  const ev = { id:Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t:t || '', x, done:false };
+  if(o.e && t) ev.e = o.e;
+  if(o.rep) ev.rep = o.rep;
+  if(o.rem != null && o.rem !== '') ev.rem = +o.rem;
+  if(!events[d]) events[d] = []; events[d].push(ev); repCache = null;
+}
+/* 找到日程本体和它存放的日期（重复日程存在第一次的日期下） */
+function evLoc(d, id){
+  const e = (events[d] || []).find(x => x.id === id); if(e) return { d0:d, e };
+  const r = repList().find(x => x.e.id === id);
+  return r ? { d0:r.d, e:r.e } : null;
+}
+function findEv(d, id){ const l = evLoc(d, id); return l && l.e }
+const evTime = e => e.t ? e.t + (e.e ? '–' + e.e : '') : '';
+const remTxt = n => n == null ? '' : n < 0 ? '不提醒' : n === 0 ? '准时提醒' : n >= 1440 ? `提前 ${n / 1440} 天` : n >= 60 ? `提前 ${n / 60} 小时` : `提前 ${n} 分钟`;
+function evMeta(e){
+  const a = [];
+  if(e.rep) a.push(REP_N[e.rep] + (e.rep === 'ly' && lunar(e.src || '') ? ' ' + lunar(e.src).mName + lunar(e.src).dName : ''));
+  if(NATIVE && e.rem != null) a.push(remTxt(e.rem));
+  return a.join(' · ');
+}
 
 function getW(d){
   const r = records[d];
@@ -647,7 +771,7 @@ const EV_RULES = [
   { re:/上班|开会|会议|上课|考试|值班|加班/, plan:'work' },
 ];
 function evInfo(d){
-  const list = (events[d] || []).filter(e => !e.done);
+  const list = evOf(d).filter(e => !e.done);
   for(const r of EV_RULES) for(const e of list){ const m = e.x.match(r.re); if(m) return { plan:r.plan, formal:!!r.formal, tip:r.tip ? r.tip(m[0]) : '', key:m[0] } }
   return null;
 }
@@ -855,7 +979,7 @@ function weekStrip(d){
   let h = `<div class="week" data-swipe="wk"><button class="nav" data-act="wk" data-n="-7" aria-label="上一周">${ICON.left}</button>`;
   for(let i = 0; i < 7; i++){
     const s = addDays(mon, i), x = parse(s), m = records[s] && records[s].mood;
-    const dot = m ? moodOf(m).c : (events[s] && events[s].length) ? 'var(--line)' : 'transparent';
+    const dot = m ? moodOf(m).c : evOf(s).length ? 'var(--line)' : 'transparent';
     h += `<button class="wd${s === d ? ' on' : ''}${s === t ? ' today' : ''}" data-act="day" data-d="${s}"><span>${WD[x.getDay()]}</span><b>${x.getDate()}</b><i style="background:${dot}"></i></button>`;
   }
   return h + `<button class="nav" data-act="wk" data-n="7" aria-label="下一周">${ICON.right}</button></div>`;
@@ -921,7 +1045,7 @@ function evRows(d){
   if(!list.length) return `<p class="evempty">${d === todayStr() ? '今天' : '这天'}还没有安排</p>`;
   return `<ul class="evs">${list.map(e => `<li class="${e.done ? 'done' : ''}">
     <button class="ck" data-act="evdone" data-d="${d}" data-id="${e.id}" aria-label="${e.done ? '标记为未完成' : '标记为完成'}">${e.done ? ICON.check : ''}</button>
-    <button class="evb" data-act="evedit" data-d="${d}" data-id="${e.id}"><span class="et${e.t ? '' : ' all'}">${e.t || '全天'}</span><span class="ex">${esc(e.x)}</span></button></li>`).join('')}</ul>`;
+    <button class="evb" data-act="evedit" data-d="${d}" data-id="${e.id}"><span class="et${e.t ? '' : ' all'}">${e.t || '全天'}${e.e ? `<i>${e.e}</i>` : ''}</span><span class="ex">${esc(e.x)}${evMeta(e) ? `<small>${esc(evMeta(e))}</small>` : ''}</span></button></li>`).join('')}</ul>`;
 }
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 /* 网页语音识别失败过（比如安卓连不上 Google 语音服务）就记住，改用输入法语音 */
@@ -987,7 +1111,7 @@ function evBar(d){
   return `<div class="evbar">${voice}<button class="chip kb" data-act="evadd" data-d="${d}" aria-label="打字添加日程">${ICON.plus}</button></div>`;
 }
 function evCard(d){
-  const t = todayStr(), n = (events[d] || []).length, done = (events[d] || []).filter(e => e.done).length;
+  const t = todayStr(), dl = evOf(d), n = dl.length, done = dl.filter(e => e.done).length;
   return `<section class="card"><h2>${d === t ? '今日日程' : '这天的日程'}${n ? `<span class="sub">${done}/${n} 完成</span>` : ''}</h2>${evRows(d)}${evBar(d)}</section>`;
 }
 
@@ -1060,7 +1184,7 @@ function viewCal(){
   let cells = '一二三四五六日'.split('').map(x => `<div class="dow">${x}</div>`).join('');
   for(let i = 0; i < startDow; i++) cells += '<div></div>';
   for(let dd = 1; dd <= days; dd++){
-    const s = `${y}-${pad(m)}-${pad(dd)}`, r = records[s], lb = dayLabel(s), ev = events[s] && events[s].some(e => !e.done);
+    const s = `${y}-${pad(m)}-${pad(dd)}`, r = records[s], lb = dayLabel(s), ev = evOf(s).some(e => !e.done);
     const mc = r && r.mood ? `--mc:${moodOf(r.mood).c}66` : '';
     cells += `<button class="cell${s === t ? ' today' : ''}${s === state.cal ? ' sel' : ''}" style="${mc}" data-act="cal" data-d="${s}" aria-label="${m}月${dd}日${r && r.mood ? '，心情' + moodOf(r.mood).n : ''}${ev ? '，有日程' : ''}">
       <span class="n">${dd}</span><span class="lu${lb.hot ? ' hot' : ''}">${esc(lb.t)}</span><span class="dot${ev ? ' on' : ''}"></span></button>`;
@@ -1218,19 +1342,28 @@ function openAdd(d, text, why){
   if(!text){ const ta = document.getElementById('evText'); if(ta) ta.focus() }
 }
 function openEdit(d, id){
-  const e = findEv(d, id); if(!e) return;
+  const l = evLoc(d, id); if(!l) return;
+  const e = l.e;
   delArm = 0;
-  state.sheet = { mode:'edit', date:d, id, x:e.x, d:d, t:e.t };
+  /* date：点开的那一天；d0：日程存放的日期（重复日程是第一次的日期） */
+  state.sheet = { mode:'edit', date:d, d0:l.d0, id, x:e.x, d:e.rep ? l.d0 : d, t:e.t, e:e.e || '', rep:e.rep || '', until:e.until || '', rem:e.rem == null ? '' : String(e.rem) };
   renderSheet();
 }
 function closeSheet(){ state.sheet = null; document.getElementById('sheet').innerHTML = '' }
 function pItems(){
   const s = state.sheet; if(!s || s.mode !== 'add') return '';
   if(!s.items.length) return s.text.trim() ? '<p class="hint">还没识别出日程内容，试试说“明天下午三点开会”。</p>' : '';
-  return s.items.map((it, i) => `<div class="pit"><div>
+  return s.items.map((it, i) => {
+    const lu = lunar(it.d), tags = [];
+    if(it.r) tags.push(REP_N[it.r] + '重复');
+    if(it.m != null && NATIVE) tags.push(remTxt(+it.m) + '提醒');
+    if(lu && (it.r === 'ly' || it.l)) tags.push(`农历${lu.mName}${lu.dName}`);
+    return `<div class="pit"><div>
       <input data-pf="x" data-i="${i}" value="${esc(it.x)}" aria-label="日程内容">
-      <div class="f2"><input type="date" data-pf="d" data-i="${i}" value="${it.d}" aria-label="日期"><input type="time" data-pf="t" data-i="${i}" value="${it.t}" aria-label="时间"></div>
-    </div><button class="rm" data-act="prm" data-i="${i}" aria-label="移除这一条">${ICON.x}</button></div>`).join('');
+      <div class="f3"><input type="date" data-pf="d" data-i="${i}" value="${it.d}" aria-label="日期"><input type="time" data-pf="t" data-i="${i}" value="${it.t}" aria-label="开始时间"><input type="time" data-pf="e" data-i="${i}" value="${it.e || ''}" aria-label="结束时间（可不填）"></div>
+      ${tags.length ? `<div class="ptag">${esc(tags.join(' · '))}</div>` : ''}
+    </div><button class="rm" data-act="prm" data-i="${i}" aria-label="移除这一条">${ICON.x}</button></div>`;
+  }).join('');
 }
 function addBtnText(){ const n = state.sheet.items.filter(x => x.x.trim()).length; return n ? `添加 ${n} 项` : '添加' }
 function renderSheet(){
@@ -1248,10 +1381,16 @@ function renderSheet(){
       <div class="pitems" id="pitems">${pItems()}</div>
       <div class="sheetbtns"><button class="chip" data-act="sheetclose">取消</button><button class="btn" id="addBtn" data-act="padd" ${s.items.length ? '' : 'disabled'}>${addBtnText()}</button></div>`;
   } else {
+    const lu = lunar(s.d);
     body = `<h3>编辑日程</h3>
       <div class="ef"><input id="ex" value="${esc(s.x)}" aria-label="日程内容">
-      <div class="f2"><input type="date" id="ed" value="${s.d}" aria-label="日期"><input type="time" id="et" value="${s.t}" aria-label="时间"></div></div>
-      <div class="sheetbtns"><button class="chip warn" data-act="edel" id="edel">删除</button><button class="chip" data-act="sheetclose">取消</button><button class="btn" data-act="esave">保存</button></div>`;
+      <div class="f3"><label>${s.rep ? '从哪天开始' : '日期'}<input type="date" id="ed" value="${s.d}"></label><label>开始<input type="time" id="et" value="${s.t}"></label><label>结束<input type="time" id="ee" value="${s.e}"></label></div>
+      ${lu ? `<p class="sub" style="margin:0">农历${lu.mName}${lu.dName}</p>` : ''}
+      <div class="f2"><label>重复<select id="erep">${[['', '不重复']].concat(Object.entries(REP_N)).map(([v, n]) => `<option value="${v}"${s.rep === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
+      ${NATIVE ? `<label>提醒<select id="erem">${REM_OPTS.map(([v, n]) => `<option value="${v}"${s.rem === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>` : ''}</div>
+      ${s.rep ? `<label>重复到哪天（不填就一直重复）<input type="date" id="euntil" value="${s.until}"></label>` : ''}</div>
+      <div class="sheetbtns">${s.rep ? `<button class="chip warn" data-act="edel1" id="edel1">只删这次</button><button class="chip warn" data-act="edel" id="edel">全部删除</button>` : '<button class="chip warn" data-act="edel" id="edel">删除</button>'}<button class="btn" data-act="esave">保存</button></div>
+      ${s.rep ? `<p class="sub" style="margin-top:10px">这是重复日程，修改会应用到每一次。</p>` : ''}`;
   }
   el.innerHTML = `<div class="mask" data-act="sheetclose"></div><div class="panel" role="dialog" aria-modal="true"><div class="grab"></div>${body}</div>`;
 }
@@ -1403,7 +1542,7 @@ let exactOK = null, notifOK = null, appVer = '';
 function setRm(patch){ settings.remind = Object.assign(rmOpt(), patch); LS.set(K.set, settings); syncReminders() }
 const nid = s => { let h = 7; for(const ch of s) h = (h * 31 + ch.charCodeAt(0)) | 0; return Math.abs(h) % 2000000000 + 1 };
 const atOf = (d, hm) => { const [y, m, dd] = d.split('-').map(Number), [h, mi] = hm.split(':').map(Number); return new Date(y, m - 1, dd, h, mi).getTime() };
-const leadTxt = n => n >= 60 ? `${n / 60} 小时` : `${n} 分钟`;
+const leadTxt = n => n >= 1440 ? `${n / 1440} 天` : n >= 60 ? `${n / 60} 小时` : `${n} 分钟`;
 function morningText(d){
   const c = makeCtx(d); if(!c.hasW) return null;
   const o = outfit(c), w = c.w, ev = evOf(d).filter(e => !e.done);
@@ -1427,7 +1566,8 @@ async function doSync2(o){
   {
     const pend = await nat('LocalNotifications', 'getPending');
     if(pend.notifications && pend.notifications.length) await nat('LocalNotifications', 'cancel', { notifications:pend.notifications.map(n => ({ id:n.id })) });
-    if(!o.on && !o.morning) return;
+    const own = Object.values(events).some(l => l.some(e => e.rem != null && e.rem >= 0));   // 单独设了提醒的日程
+    if(!o.on && !o.morning && !own) return;
     const perm = await nat('LocalNotifications', 'checkPermissions');
     notifOK = perm.display === 'granted';
     if(!notifOK) return;
@@ -1435,13 +1575,16 @@ async function doSync2(o){
     exactOK = ex.exact_alarm === 'granted';
     const now = Date.now() + 5000, t0 = todayStr(), list = [];
     const base = { smallIcon:'ic_stat_rihe', iconColor:'#E8A383', isExactNotification:exactOK, autoCancel:true };
-    if(o.on) for(let i = 0; i < 45; i++){
+    for(let i = 0; i < 45; i++){
       const d = addDays(t0, i);
       for(const e of evOf(d)){
         if(e.done) continue;
+        const lead = e.rem != null ? e.rem : o.on ? o.lead : -1;
+        if(lead < 0) continue;
         let at, body;
-        if(e.t){ at = atOf(d, e.t) - o.lead * 60e3; body = `${e.t} 开始` + (o.lead ? `，还有 ${leadTxt(o.lead)}` : '') }
-        else if(o.allday){ at = atOf(d, '08:00'); body = '今天的待办，别忘了' }
+        if(e.t){ at = atOf(d, e.t) - lead * 60e3; body = `${evTime(e)}` + (lead ? `，还有 ${leadTxt(lead)}开始` : ' 开始') }
+        else if(lead >= 1440){ at = atOf(addDays(d, -Math.round(lead / 1440)), '20:00'); body = `${lead === 1440 ? '明天' : mdw(d)}的待办` }
+        else if(e.rem != null || o.allday){ at = atOf(d, '08:00'); body = '今天的待办，别忘了' }
         else continue;
         if(at > now) list.push(Object.assign({ id:nid(d + e.id), title:e.x, body, channelId:'rihe-ev', extra:{ d }, schedule:{ at:new Date(at), allowWhileIdle:true } }, base));
       }
@@ -1595,7 +1738,14 @@ document.addEventListener('click', e => {
   else if(a === 'stdone'){ state.open = null; if(!complete(d)) state.hide = d; state.pop = true; render() }
   else if(a === 'stedit'){ state.open = d; state.hide = null; render(); const s = document.getElementById('status'); if(s) s.scrollIntoView({ behavior:'smooth', block:'start' }) }
   else if(a === 'shuffle'){ state.shuffle++; renderRecs() }
-  else if(a === 'evdone'){ const ev = findEv(b.dataset.d, b.dataset.id); if(ev){ ev.done = !ev.done; saveEv(); render() } }
+  else if(a === 'evdone'){
+    const ev = findEv(b.dataset.d, b.dataset.id), dd = b.dataset.d;
+    if(ev){
+      if(ev.rep){ ev.dn = ev.dn || {}; if(ev.dn[dd]) delete ev.dn[dd]; else ev.dn[dd] = true; for(const k in ev.dn) if(k < addDays(todayStr(), -400)) delete ev.dn[k] }
+      else ev.done = !ev.done;
+      saveEv(); render();
+    }
+  }
   else if(a === 'evedit') openEdit(b.dataset.d, b.dataset.id);
   else if(a === 'evadd') openAdd(b.dataset.d);
   else if(a === 'sheetclose') closeSheet();
@@ -1603,7 +1753,7 @@ document.addEventListener('click', e => {
   else if(a === 'padd'){
     const items = state.sheet.items.filter(x => x.x.trim() && x.d);
     if(!items.length) return;
-    items.forEach(x => addEv(x.d, x.t, x.x.trim())); saveEv();
+    items.forEach(x => addEv(x.d, x.t, x.x.trim(), { e:x.e && x.e > x.t ? x.e : '', rep:x.r, rem:x.m })); saveEv();
     const dates = [...new Set(items.map(x => x.d))];
     closeSheet();
     if(state.tab === 'cal'){ state.cal = dates[0]; state.month = dates[0].slice(0, 7) }
@@ -1611,15 +1761,26 @@ document.addEventListener('click', e => {
     toast(`已添加 ${items.length} 项日程` + (dates.length === 1 ? `到 ${mdw(dates[0])}` : ''));
   }
   else if(a === 'esave'){
-    const s = state.sheet, ev = findEv(s.date, s.id), x = document.getElementById('ex').value.trim(), nd = document.getElementById('ed').value || s.date, nt = document.getElementById('et').value || '';
+    const s = state.sheet, ev = findEv(s.d0, s.id), v = id => { const el = document.getElementById(id); return el ? el.value : '' };
+    const x = v('ex').trim(), nd = v('ed') || s.d, nt = v('et'), ne = v('ee'), rep = v('erep');
     if(!ev) return closeSheet();
     if(!x){ toast('内容不能为空'); return }
-    if(nd !== s.date){ events[s.date] = events[s.date].filter(e => e.id !== s.id); if(!events[nd]) events[nd] = []; events[nd].push(ev) }
-    ev.x = x; ev.t = nt; saveEv(); closeSheet(); render(); toast('已保存');
+    if(nd !== s.d0){ events[s.d0] = events[s.d0].filter(e => e.id !== s.id); if(!events[nd]) events[nd] = []; events[nd].push(ev) }
+    ev.x = x; ev.t = nt;
+    if(ne && nt && ne > nt) ev.e = ne; else delete ev.e;
+    if(rep){ if(ev.rep !== rep){ ev.rep = rep; delete ev.sk } const u = v('euntil'); if(u && u >= nd) ev.until = u; else delete ev.until }
+    else { if(ev.rep && ev.dn && ev.dn[nd]) ev.done = true; delete ev.rep; delete ev.until; delete ev.dn; delete ev.sk }
+    if(NATIVE){ const r = v('erem'); if(r === '') delete ev.rem; else ev.rem = +r }
+    saveEv(); closeSheet(); render(); toast('已保存');
   }
   else if(a === 'edel'){
     if(Date.now() - delArm > 3000){ delArm = Date.now(); b.textContent = '再点一次删除'; return }
-    const s = state.sheet; events[s.date] = (events[s.date] || []).filter(e => e.id !== s.id); saveEv(); closeSheet(); render(); toast('已删除');
+    const s = state.sheet; events[s.d0] = (events[s.d0] || []).filter(e => e.id !== s.id); saveEv(); closeSheet(); render(); toast('已删除');
+  }
+  else if(a === 'edel1'){
+    const s = state.sheet, ev = findEv(s.d0, s.id);
+    if(ev){ ev.sk = ev.sk || {}; ev.sk[s.date] = true; saveEv() }
+    closeSheet(); render(); toast(`已删除 ${mdw(s.date)} 这一次`);
   }
   else if(a === 'pick'){ const c = cityResults[+b.dataset.i]; if(c) setCity({ name:c.name, admin:c.admin1 || '', lat:c.latitude, lon:c.longitude }) }
   else if(a === 'geo'){
@@ -1671,6 +1832,14 @@ document.addEventListener('click', e => {
   }
 });
 
+/* 编辑日程时改了「重复」：保留已填的内容，重画一下（显示/隐藏"重复到哪天"） */
+document.addEventListener('change', e => {
+  if(e.target.id !== 'erep' || !state.sheet || state.sheet.mode !== 'edit') return;
+  const s = state.sheet, v = id => { const el = document.getElementById(id); return el ? el.value : '' };
+  Object.assign(s, { x:v('ex'), d:v('ed') || s.d, t:v('et'), e:v('ee'), rep:e.target.value, until:v('euntil') });
+  if(NATIVE) s.rem = v('erem');
+  renderSheet();
+});
 document.addEventListener('input', e => {
   const el = e.target;
   if(el.id === 'sleep'){
