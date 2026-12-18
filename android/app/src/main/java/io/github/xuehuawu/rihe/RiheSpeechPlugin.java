@@ -105,20 +105,26 @@ public class RiheSpeechPlugin extends Plugin {
             call.reject("没有麦克风权限", "not-allowed");
             return;
         }
-        if (!SpeechRecognizer.isRecognitionAvailable(getContext())) {
+        final String lang = call.getString("language", "zh-CN");
+        final String service = call.getString("service", null);
+        final boolean onDevice = Boolean.TRUE.equals(call.getBoolean("onDevice", false));
+        if (!onDevice && service == null && !SpeechRecognizer.isRecognitionAvailable(getContext())) {
             call.reject("这部手机没有语音识别服务", "no-service");
             return;
         }
-        final String lang = call.getString("language", "zh-CN");
-        final String service = call.getString("service", null);
         getActivity().runOnUiThread(() -> {
             rejectCurrent("被新的识别打断", "busy");
             destroyRecognizer();
             try {
                 ComponentName cn = service != null && service.contains("/") ? ComponentName.unflattenFromString(service) : null;
-                recognizer = cn != null
-                    ? SpeechRecognizer.createSpeechRecognizer(getActivity(), cn)
-                    : SpeechRecognizer.createSpeechRecognizer(getActivity());
+                if (onDevice && Build.VERSION.SDK_INT >= 31) {
+                    // 安卓 12 起系统自带的离线识别（不需要联网，也不依赖 Google 服务）
+                    recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(getActivity());
+                } else {
+                    recognizer = cn != null
+                        ? SpeechRecognizer.createSpeechRecognizer(getActivity(), cn)
+                        : SpeechRecognizer.createSpeechRecognizer(getActivity());
+                }
             } catch (Exception e) {
                 call.reject("创建语音识别失败：" + e.getMessage(), "client");
                 return;

@@ -1529,27 +1529,42 @@ async function voiceTest(){
     add(natPanel ? `系统语音面板：有（${esc(natPanel)}）` : '系统语音面板：没有');
     if(await askMic() !== 'granted'){ add('<b>麦克风没有被允许。</b>' + esc(PERM_HELP)); vtBusy = false; return }
     add('麦克风已允许');
-    if(!natSR){ add(`<b>建议：</b>把说话方式换成「${natPanel ? '系统语音面板' : '输入法语音'}」。`); vtBusy = false; render(); return }
-    add('<b>现在请说一句话</b>，比如“明天下午三点开会”…（6 秒）');
-    const t0 = Date.now(); let ready = false, part = '';
-    const h1 = await natOn('RiheSpeech', 'ready', () => { ready = true });
+    if(inf.onDevice) add('手机离线识别：有');
+    /* 一个个试：系统默认 → 离线识别 → 其他服务，哪个能用就记住哪个 */
+    let ready = false, part = '', okSvc = null, heard = false;
+    const h1 = await natOn('RiheSpeech', 'ready', () => { ready = true; if(lines.length) { lines[lines.length - 1] = lines[lines.length - 1].replace('准备中…', '<b>请说话</b>'); show() } });
     const h2 = await natOn('RiheSpeech', 'partial', o => { part = o.text; lines[lines.length - 1] = `正在听：“${esc(part)}”`; show() });
-    const stopT = setTimeout(() => nat('RiheSpeech', 'stop').catch(() => {}), 6000);
-    let ok = false;
-    try{
-      const r = await nat('RiheSpeech', 'start', { language:'zh-CN' });
-      const got = r.text || part; lines.pop();
-      if(got){ ok = true; add(`<b>识别成功：</b>“${esc(got)}”。按住说话可以用了。`) }
-      else add('<b>没听清</b>，再试一次。');
-    }catch(e){
-      lines.pop();
-      const err = (e && e.code) || 'server';
-      add(`<b>识别失败</b>（${esc(e && e.message || err)}${ready ? '' : `，${((Date.now() - t0) / 1000).toFixed(1)} 秒，还没开始听就结束了`}）：${esc(srAdvice(err === 'no-speech' && !ready ? 'server' : err))}`);
-      lastVoiceErr = (e && e.message || err) + ' · ' + new Date().toLocaleString('zh-CN', { hour12:false }); LS.set('hiyori.vlasterr', lastVoiceErr);
+    const cands = svcCands();
+    for(let i = 0; i < cands.length && okSvc == null; i++){
+      const s = cands[i];
+      ready = false; part = '';
+      add(`试「${esc(svcName(s))}」（${i + 1}/${cands.length}）：准备中…`);
+      const t0 = Date.now();
+      const notReady = setTimeout(() => { if(!ready) nat('RiheSpeech', 'cancel').catch(() => {}) }, 4000);
+      const stopT = setTimeout(() => nat('RiheSpeech', 'stop').catch(() => {}), 7000);
+      try{
+        const r = await nat('RiheSpeech', 'start', startOpts(s));
+        const got = r.text || part; lines.pop();
+        if(got){ okSvc = s; add(`<b>「${esc(svcName(s))}」识别成功：</b>“${esc(got)}”`) }
+        else { add(`「${esc(svcName(s))}」能用，但没听清`); if(ready) heard = true }
+      }catch(e){
+        lines.pop();
+        const err = (e && e.code) || 'server';
+        if(ready && err === 'no-speech'){ heard = true; add(`「${esc(svcName(s))}」能用，但没听到声音`) }
+        else add(`「${esc(svcName(s))}」不行（${esc(err === 'cancelled' && !ready ? '4 秒没有响应' : e && e.message || err)}${ready ? '' : `，${((Date.now() - t0) / 1000).toFixed(1)} 秒`}）`);
+        if(!ready) lastVoiceErr = `${svcName(s)}：${e && e.message || err} · ` + new Date().toLocaleString('zh-CN', { hour12:false });
+      }
+      clearTimeout(notReady); clearTimeout(stopT);
+      if(heard && okSvc == null){ okSvc = s; break }       // 服务正常，只是没说话
+      await new Promise(r => setTimeout(r, 400));
     }
-    clearTimeout(stopT); [h1, h2].forEach(h => h && h.remove && h.remove());
-    if(!ok) add(`<b>建议：</b>把上面的说话方式换成「${natPanel ? '系统语音面板' : '输入法语音'}」${natPanel ? '，或「输入法语音」' : ''}。`);
-    vtBusy = false; return;
+    [h1, h2].forEach(h => h && h.remove && h.remove());
+    LS.set('hiyori.vlasterr', lastVoiceErr);
+    if(okSvc != null){
+      setSvc(okSvc); vbad = []; LS.set('hiyori.vbad', vbad); setVmode('hold');
+      add(`<b>以后按住说话会用「${esc(svcName(okSvc))}」。</b>${heard ? '刚才没听到声音，再按住说一次试试。' : ''}`);
+    } else add(`<b>手机上的语音识别服务都用不了。</b>建议把上面的说话方式换成「${natPanel ? '系统语音面板' : '输入法语音'}」${natPanel ? '，不行再换「输入法语音」' : ''}。`);
+    vtBusy = false; render(); setTimeout(() => { const el2 = document.getElementById('vtest'); if(el2){ el2.hidden = false; el2.innerHTML = lines.map(l => `<li>${l}</li>`).join('') } }, 0); return;
   }
   add(`浏览器：${esc(browserName())}${window.matchMedia('(display-mode: standalone)').matches ? '（桌面图标打开）' : ''}`);
   if(!SR){ add('这个浏览器没有网页语音识别功能。<b>请用输入法的语音输入</b>：点「语音输入」，再点键盘上的麦克风。'); vtBusy = false; return }
@@ -1639,7 +1654,7 @@ let rec = null, recText = '', recCancel = false, recY = 0, recErr = '', recT0 = 
 const talkEl = document.getElementById('talk');
 function talkShow(on){ talkEl.classList.toggle('on', on); talkEl.classList.toggle('cancel', on && recCancel); if(recBtn) recBtn.classList.toggle('hold', on) }
 function talkUpdate(){
-  document.getElementById('talkText').textContent = recText || '正在听…';
+  document.getElementById('talkText').textContent = recText || (rec && rec.native && !rec.ready ? '准备中…' : rec && rec.native ? '请说话…' : '正在听…');
   document.getElementById('talkTip').textContent = recCancel ? '松开手指，取消这次' : rec && rec.toggle ? '说完 点一下屏幕 结束' : '松开 识别 · 上滑 取消';
   talkEl.classList.toggle('cancel', recCancel);
 }
@@ -1676,6 +1691,28 @@ function srMsg(e){
 }
 /* App 里：用手机系统的语音识别服务。边说边显示，松开（或再点一下）时停止并拿到整句 */
 let natFails = 0;
+/* 手机上可能有好几个语音识别服务（系统默认、离线识别、输入法自带的等）。
+   vsvc 是现在用的：'' 系统默认、'ondevice' 安卓 12 起的离线识别、其他是具体服务；vbad 是试过不行的 */
+let vsvc = LS.get('hiyori.vsvc', ''), vbad = LS.get('hiyori.vbad', []);
+const pkgOf = s => String(s || '').split('/')[0];
+function svcCands(){
+  const c = [''], inf = natInfo || {}, defPkg = pkgOf(inf.defaultService);
+  if(inf.onDevice) c.push('ondevice');
+  for(const s of inf.services || []) if(pkgOf(s) !== defPkg || !defPkg) c.push(s);
+  return c;
+}
+const svcName = s => s === '' ? '系统默认' : s === 'ondevice' ? '手机离线识别' : pkgOf(s);
+const startOpts = s => s === 'ondevice' ? { language:'zh-CN', onDevice:true } : s ? { language:'zh-CN', service:s } : { language:'zh-CN' };
+function setSvc(s){ vsvc = s; LS.set('hiyori.vsvc', s) }
+function resetSvc(){ vbad = []; LS.set('hiyori.vbad', vbad); setSvc('') }
+/* 当前服务不行：记下来，换下一个没试过的；都试过了返回 false */
+function nextSvc(){
+  if(!vbad.includes(vsvc)) vbad.push(vsvc);
+  LS.set('hiyori.vbad', vbad);
+  const n = svcCands().find(c => !vbad.includes(c));
+  if(n === undefined) return false;
+  setSvc(n); return true;
+}
 async function startTalkNative(){
   const me = rec = { native:true };
   talkUpdate(); talkShow(true);
@@ -1688,10 +1725,14 @@ async function startTalkNative(){
   }
   if(rec !== me) return;                       // 权限检查期间已经取消
   if(me.released){ rec = null; talkShow(false); toast('按住按钮说话，说完松开'); return }
-  me.started = true; me.t0 = Date.now();
-  nat('RiheSpeech', 'start', { language:'zh-CN' })
+  me.started = true; me.t0 = Date.now(); me.svc = vsvc;
+  nat('RiheSpeech', 'start', startOpts(vsvc))
     .then(r => { if(rec === me){ recText = String(r.text || recText); endTalk() } })
     .catch(err => { if(rec === me){ recErr = (err && err.code) || 'server'; me.msg = err && err.message; endTalk() } });
+  /* 4 秒还没准备好听，就当这个服务不工作 */
+  setTimeout(() => {
+    if(rec === me && !me.ready){ nat('RiheSpeech', 'cancel').catch(() => {}); recErr = 'server'; me.msg = '语音服务 4 秒没有响应'; endTalk() }
+  }, 4000);
 }
 function startTalk(btn, e){
   recBtn = btn; recDate = btn.dataset.talk; recText = ''; recErr = ''; recCancel = false; recY = e.clientY; recT0 = Date.now();
@@ -1721,12 +1762,15 @@ function endTalk(){
       /* 一开始就报"没听到"（还没准备好听），或连续两次都这样，多半是这部手机的识别服务本身不工作 */
       const instant = err === 'no-speech' && !r.ready && Date.now() - (r.t0 || recT0) < 2500;
       if(err === 'no-speech') natFails++;
-      if(instant || natFails >= 2 || ['network','server','client','language','audio','no-service'].includes(err)){
+      if(instant || natFails >= 2 || ['network','server','client','language','no-service'].includes(err)){
         natFails = 0;
-        if(err === 'no-service') natSR = false;
-        voiceFail(d, err === 'no-speech' ? 'server' : err, r.msg || (instant ? '识别服务没有开始听就结束了' : '连续两次没有识别出文字'));
+        if(err === 'no-service' && !r.svc) natSR = false;
+        /* 换手机上的下一个语音服务，让用户再说一次 */
+        if(err !== 'audio' && nextSvc()){ toast(`「${svcName(r.svc)}」用不了，已换成「${svcName(vsvc)}」，请再说一次`); render(); if(state.sheet) renderSheet(); return }
+        voiceFail(d, err === 'no-speech' ? 'server' : err, (r.msg || (instant ? '识别服务没有开始听就结束了' : '连续两次没有识别出文字')) + (vbad.length > 1 ? `；手机上 ${vbad.length} 个语音服务都试过了` : ''));
         return;
       }
+      if(err === 'audio'){ toast(srAdvice('audio')); return }
       if(err === 'busy' || err === 'cancelled'){ toast(srAdvice('busy')); return }
     }
     if(err === 'not-allowed'){
@@ -1762,6 +1806,8 @@ const stopTalk = (e, force) => {
     me.released = true;
     if(!me.started) return;                     // 还在等权限，交给 startTalkNative 处理
     if(recCancel){ rec = null; talkShow(false); nat('RiheSpeech', 'cancel').catch(() => {}); return }
+    /* 服务还没准备好就松手：这时停止会被服务报成 E5，不算它坏了，提示等一下再说 */
+    if(!me.ready){ rec = null; talkShow(false); nat('RiheSpeech', 'cancel').catch(() => {}); toast('语音还在准备，等出现「请说话」再开口'); return }
     document.getElementById('talkTip').textContent = '识别中…';
     nat('RiheSpeech', 'stop').catch(() => {});
     setTimeout(() => { if(rec === me) endTalk() }, 6000);   // 服务一直不回话：有边说边出的文字就用它
@@ -1962,7 +2008,7 @@ function initNative(){
     natInfo = r; const v = !!r.available, p = r.panel || '';
     if(v !== natSR || p !== natPanel){ natSR = v; natPanel = p; render() }
   }).catch(() => { natSR = false; natPanel = ''; render() });
-  natOn('RiheSpeech', 'ready', () => { if(rec && rec.native) rec.ready = true });
+  natOn('RiheSpeech', 'ready', () => { if(rec && rec.native){ rec.ready = true; talkUpdate() } });
   natOn('RiheSpeech', 'partial', o => { if(rec && rec.native && o && o.text){ recText = o.text; talkUpdate() } });
   nat('LocalNotifications', 'createChannel', { id:'rihe-ev', name:'日程提醒', description:'日程到点提醒', importance:4, visibility:1, vibration:true }).catch(() => {});
   nat('LocalNotifications', 'createChannel', { id:'rihe-am', name:'早晨穿搭', description:'每天早上的穿搭和日程', importance:3, visibility:1 }).catch(() => {});
@@ -2120,6 +2166,7 @@ document.addEventListener('click', e => {
   else if(a === 'vpanel') voicePanel(b.dataset.d);
   else if(a === 'vuse'){
     const v = b.dataset.v, s = state.sheet; setVmode(v); natFails = 0;
+    if(v === 'hold') resetSvc();
     if(s){ s.why = ''; s.fix = false; renderSheet() }
     render();
     if(v === 'panel' && s) voicePanel(s.date);

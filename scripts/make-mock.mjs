@@ -3,6 +3,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 const mock = `<script>
 window.__calls = []; window.__ls = {};
+try { window.__info = JSON.parse(sessionStorage.__mockinfo || 'null') || undefined } catch (e) {}
 window.__emit = (k, d) => (__ls[k] || []).forEach(cb => cb(d));
 window.Capacitor = {
   isNativePlatform: () => true, getPlatform: () => 'android',
