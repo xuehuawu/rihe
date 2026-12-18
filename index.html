@@ -189,6 +189,8 @@ ul.tips li::before{content:"";position:absolute;left:2px;top:.62em;width:6px;hei
 .lt b{font-size:15px}
 .lt.g b{color:#5E9E74}.lt.y b{color:#C8913A}.lt.r b{color:#D0705A}
 .lt p{font-size:12.5px;line-height:1.45;color:var(--mute);margin:4px 0 0}
+.nudge b{font-size:15.5px}
+.nudge p{font-size:13.5px;color:var(--mute);margin:4px 0 10px;line-height:1.5}
 .fb{margin-top:14px;padding:12px 14px;border-radius:16px;background:var(--bg);font-size:14.5px}
 .fb .chips{margin-top:8px}
 .fb.done{display:flex;align-items:center;justify-content:space-between;gap:10px;color:var(--mute);font-size:13.5px}
@@ -1113,7 +1115,8 @@ function viewDay(){
   ${wxCard(d)}
   ${evCard(d)}
   ${statusCard(d)}
-  <div id="recs"></div>`;
+  <div id="recs"></div>
+  ${d === t ? backupNudge() : ''}`;
 }
 
 function weekStrip(d){
@@ -1471,9 +1474,14 @@ function viewSet(){
     <ul class="tips"><li>可以一次说好几件：“明天下午三点开会，周五晚上和朋友吃饭”。</li><li>能听懂：今天/明天/后天、周几、下周几、几号、几月几号、几天后、上午/下午/晚上几点。</li></ul>
   </section>
   ${NATIVE ? remindCard() : ''}
-  <section class="card"><h2>数据</h2><p class="sub">${NATIVE
+  <section class="card"><h2>数据和备份</h2><p class="sub">${NATIVE
       ? '所有记录只保存在这部手机的日和 App 里，不会上传。之前在浏览器里用过日和的话，在浏览器版「设置 → 导出备份」，再在这里「导入备份」就能接着用。'
       : '所有记录只保存在这部手机的浏览器里，不会上传。换手机或清理浏览器数据前，记得先导出备份。'}</p>
+    ${NATIVE ? `<p class="sub" style="margin-top:8px">${settings.lastAuto
+        ? `自动备份：每天一次，最近一次 ${esc(mdw(settings.lastAuto))}，存在${settings.autoWhere === 'DATA' ? ' App 内部（卸载会丢，记得偶尔导出一份）' : '手机存储的「Documents/日和备份」文件夹，卸载 App 也还在'}。`
+        : '自动备份：每天第一次打开日和时自动备份一份，保留最近 7 天。'}</p>
+      <div class="chips"><button class="chip" data-act="bknow">现在备份一次</button>${settings.lastAuto ? '<button class="chip" data-act="bklist">从自动备份恢复</button>' : ''}</div><div id="bkl"></div>` : ''}
+    <p class="sub" style="margin-top:8px">${settings.lastExport ? `上次导出：${esc(mdw(settings.lastExport))}。` : ''}导出的文件可以存到网盘，或通过微信、邮箱发给自己。</p>
     <div class="chips"><button class="chip" data-act="export">导出备份</button><label class="chip">导入备份<input type="file" id="imp" accept="application/json,.json,text/plain,*/*" hidden></label><button class="chip warn" data-act="wipe">清空所有数据</button></div>
   </section>
   ${NATIVE ? `<section class="card"><h2>关于</h2><p class="sub">日和 App ${esc(appVer ? 'v' + appVer : '')}</p>
@@ -1864,8 +1872,88 @@ async function checkUpdate(){
 async function exportNative(json, name){
   try{
     const r = await nat('Filesystem', 'writeFile', { path:name, data:json, directory:'CACHE', encoding:'utf8' });
-    await nat('Share', 'share', { title:'日和备份', files:[r.uri], dialogTitle:'保存或发送备份文件' });
+    await nat('Share', 'share', { title:'日和备份', files:[r.uri], dialogTitle:'保存到网盘，或发给自己（微信、邮箱）' });
+    markExported();
   }catch(e){ if(!/cancel/i.test(e && e.message || '')) toast('导出没有成功：' + (e && e.message || '未知原因')) }
+}
+
+/* ---------- 备份：手动导出、App 每天自动备份、隔一阵提醒备份 ---------- */
+const AB_DIR = '日和备份';
+const hasData = () => Object.keys(records).length > 0 || Object.keys(events).length > 0;
+const backupJson = () => JSON.stringify({ app:'hiyori', v:3, exported:new Date().toISOString(), settings, records, events }, null, 1);
+const daysSince = d => d ? Math.round((parse(todayStr()) - parse(d)) / 864e5) : null;
+function markExported(){ settings.lastExport = todayStr(); LS.set(K.set, settings); if(state.tab === 'set') render() }
+async function exportBackup(){
+  const json = backupJson(), name = `日和备份-${todayStr()}.json`;
+  if(NATIVE) return exportNative(json, name);
+  /* 手机浏览器能分享文件的，直接弹出分享（可以存网盘、发微信或邮箱）；不行就下载 */
+  try{
+    const f = new File([json], name, { type:'application/json' });
+    if(navigator.canShare && navigator.canShare({ files:[f] })){ await navigator.share({ files:[f], title:'日和备份' }); markExported(); return }
+  }catch(e){ if(e && e.name === 'AbortError') return }
+  const el = document.createElement('a'); el.href = URL.createObjectURL(new Blob([json], { type:'application/json' })); el.download = name;
+  document.body.appendChild(el); el.click(); el.remove(); setTimeout(() => URL.revokeObjectURL(el.href), 5000);
+  markExported();
+}
+function importData(j, quiet){
+  if(!j || typeof j.records !== 'object') throw new Error('bad');
+  Object.assign(records, j.records); LS.set(K.rec, records);
+  if(j.events && typeof j.events === 'object'){
+    for(const k in j.events){ const have = new Set((events[k] || []).map(x => x.id)); events[k] = (events[k] || []).concat(j.events[k].filter(x => !have.has(x.id))) }
+    saveEv();
+  }
+  if(j.settings && typeof j.settings === 'object'){ const keep = { lastAuto:settings.lastAuto, autoWhere:settings.autoWhere }; settings = Object.assign(settings, j.settings, keep); LS.set(K.set, settings) }
+  if(!quiet) toast(`已导入 ${Object.keys(j.records).length} 天的记录、${Object.values(j.events || {}).reduce((a, l) => a + l.length, 0)} 条日程`);
+  render(); fetchWeather(true);
+}
+/* App：每天第一次打开时，备份到手机存储的 Documents/日和备份（卸载 App 也还在），保留最近 7 份 */
+async function autoBackup(force){
+  if(!NATIVE || !hasData()) return false;
+  const t = todayStr(); if(!force && settings.lastAuto === t) return true;
+  const data = backupJson(), name = `日和-${t}.json`;
+  let where = '';
+  for(const [dir, base] of [['DOCUMENTS', AB_DIR], ['DATA', 'backups']]){
+    try{
+      await nat('Filesystem', 'mkdir', { path:base, directory:dir, recursive:true }).catch(() => {});
+      await nat('Filesystem', 'writeFile', { path:`${base}/${name}`, data, directory:dir, encoding:'utf8' });
+      const ls = await nat('Filesystem', 'readdir', { path:base, directory:dir }).catch(() => ({}));
+      const files = (ls.files || []).map(f => f.name || f).filter(n => /^日和-\d{4}-\d{2}-\d{2}\.json$/.test(n)).sort();
+      for(const f of files.slice(0, -7)) await nat('Filesystem', 'deleteFile', { path:`${base}/${f}`, directory:dir }).catch(() => {});
+      where = dir; break;
+    }catch(e){}
+  }
+  if(!where) return false;
+  settings.lastAuto = t; settings.autoWhere = where; LS.set(K.set, settings);
+  return true;
+}
+const abLoc = () => settings.autoWhere === 'DATA' ? ['DATA', 'backups'] : ['DOCUMENTS', AB_DIR];
+async function listBackups(){
+  const el = document.getElementById('bkl'); if(!el) return;
+  const [dir, base] = abLoc();
+  try{
+    const ls = await nat('Filesystem', 'readdir', { path:base, directory:dir });
+    const files = (ls.files || []).map(f => f.name || f).filter(n => /^日和-\d{4}-\d{2}-\d{2}\.json$/.test(n)).sort().reverse();
+    el.innerHTML = files.length ? `<p class="sub" style="margin:10px 0 6px">点一份恢复（会和现在的记录合并，不会删掉现有记录）：</p><div class="chips">${files.map(f => `<button class="chip" data-act="bkrestore" data-f="${esc(f)}">${esc(mdw(f.slice(3, 13)))}</button>`).join('')}</div>` : '<p class="sub" style="margin-top:8px">还没有自动备份。</p>';
+  }catch(e){ el.innerHTML = '<p class="sub" style="margin-top:8px">读不到备份文件夹。</p>' }
+}
+async function restoreBackup(f){
+  const [dir, base] = abLoc();
+  try{ const r = await nat('Filesystem', 'readFile', { path:`${base}/${f}`, directory:dir, encoding:'utf8' }); importData(JSON.parse(r.data)) }
+  catch(e){ toast('这份备份读取失败') }
+}
+/* 该提醒备份了吗：网页版 14 天没导出；App 自动备份失败、且 14 天没导出 */
+function needBackupNudge(){
+  if(!hasData() || settings.bkSnooze && daysSince(settings.bkSnooze) < 7) return false;
+  if(NATIVE && settings.lastAuto && daysSince(settings.lastAuto) <= 2) return false;
+  const first = Object.keys(records).concat(Object.keys(events)).sort()[0];
+  const since = settings.lastExport ? daysSince(settings.lastExport) : daysSince(first);
+  return since != null && since >= 14;
+}
+function backupNudge(){
+  if(!needBackupNudge()) return '';
+  return `<section class="card nudge"><div><b>${settings.lastExport ? `上次备份是 ${daysSince(settings.lastExport)} 天前` : '还没有备份过'}</b>
+    <p>记录只存在这部手机里，${NATIVE ? '' : '清理浏览器数据就会丢。'}导出一份存到网盘或发给自己吧。</p></div>
+    <div class="chips"><button class="btn" data-act="export">现在备份</button><button class="chip" data-act="bkhide">过几天再说</button></div></section>`;
 }
 function initNative(){
   if(!NATIVE) return;
@@ -1891,8 +1979,9 @@ function initNative(){
     if(state.tab !== 'day' || state.date !== todayStr()){ state.tab = 'day'; state.date = todayStr(); render(); scrollTo(0, 0); return }
     nat('App', 'minimizeApp').catch(() => nat('App', 'exitApp'));
   });
-  natOn('App', 'resume', () => syncReminders());
+  natOn('App', 'resume', () => { syncReminders(); autoBackup() });
   syncReminders();
+  setTimeout(() => autoBackup().then(ok => { if(ok && !state.sheet && !(document.activeElement && document.activeElement.matches('input,textarea'))) render() }), 3000);
 }
 
 /* ---------- 渲染与事件 ---------- */
@@ -2059,13 +2148,11 @@ document.addEventListener('click', e => {
   }
   else if(a === 'fbedit'){ state.fbEdit = d; renderRecs() }
   else if(a === 'fbreset'){ for(const k in records) delete records[k].fb; LS.set(K.rec, records); render(); toast('已清空体感反馈') }
-  else if(a === 'export'){
-    const json = JSON.stringify({ app:'hiyori', v:2, exported:new Date().toISOString(), settings, records, events }, null, 1);
-    if(NATIVE){ exportNative(json, `日和备份-${todayStr()}.json`); return }
-    const blob = new Blob([json], { type:'application/json' });
-    const el = document.createElement('a'); el.href = URL.createObjectURL(blob); el.download = `日和备份-${todayStr()}.json`;
-    document.body.appendChild(el); el.click(); el.remove(); setTimeout(() => URL.revokeObjectURL(el.href), 5000);
-  }
+  else if(a === 'export') exportBackup();
+  else if(a === 'bkhide'){ settings.bkSnooze = todayStr(); LS.set(K.set, settings); render() }
+  else if(a === 'bkrestore') restoreBackup(b.dataset.f);
+  else if(a === 'bklist') listBackups();
+  else if(a === 'bknow') autoBackup(true).then(ok => { toast(ok ? '已备份' : '备份没有成功'); render() });
   else if(a === 'wipe'){
     if(Date.now() - wipeArm > 4000){ wipeArm = Date.now(); b.textContent = '再点一次确认清空'; setTimeout(() => { if(b.isConnected) b.textContent = '清空所有数据' }, 4000); return }
     records = {}; events = {}; settings = { city:null, sens:0 }; wx = { key:'', fetchedAt:0, days:{}, current:null };
@@ -2104,17 +2191,8 @@ document.addEventListener('input', e => {
 document.addEventListener('change', async e => {
   if(e.target.id === 'sleep'){ maybeCollapse(); return }
   if(e.target.id !== 'imp' || !e.target.files[0]) return;
-  try{
-    const j = JSON.parse(await e.target.files[0].text());
-    if(!j || typeof j.records !== 'object') throw 0;
-    Object.assign(records, j.records); LS.set(K.rec, records);
-    if(j.events && typeof j.events === 'object'){
-      for(const k in j.events){ const have = new Set((events[k] || []).map(x => x.id)); events[k] = (events[k] || []).concat(j.events[k].filter(x => !have.has(x.id))) }
-      saveEv();
-    }
-    if(j.settings && typeof j.settings === 'object'){ settings = Object.assign(settings, j.settings); LS.set(K.set, settings) }
-    toast(`已导入 ${Object.keys(j.records).length} 天的记录`); render(); fetchWeather(true);
-  }catch(err){ toast('这个文件不是日和的备份') }
+  try{ importData(JSON.parse(await e.target.files[0].text())) }
+  catch(err){ toast('这个文件不是日和的备份') }
   e.target.value = '';
 });
 document.addEventListener('focusout', e => { if(e.target.id === 'note') setTimeout(maybeCollapse, 50) });
