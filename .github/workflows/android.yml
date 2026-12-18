@@ -1,9 +1,12 @@
-# 打包日和安卓 App：推送 v 开头的标签（如 v1.0.0）时自动编译签名，并发布到 Releases
+# 打包日和安卓 App：推送 v 开头的标签（如 v1.0.0）时自动编译签名，并发布到 Releases。
+# 改了安卓相关文件推到 main 时也会试编译一次（只上传安装包到 Actions，不发布）。
 name: 打包安卓 App
 
 on:
   push:
     tags: ['v*']
+    branches: [main]
+    paths: ['android/**', 'package.json', 'package-lock.json', 'capacitor.config.json', '.github/workflows/android.yml']
   workflow_dispatch:
 
 permissions:
@@ -44,8 +47,12 @@ jobs:
           KS_PASS: ${{ secrets.RIHE_KEYSTORE_PASSWORD }}
         run: |
           if [ -z "$KS_B64" ] || [ -z "$KS_PASS" ]; then
-            echo "::error::仓库 Settings → Secrets and variables → Actions 里还没设置 RIHE_KEYSTORE_B64 和 RIHE_KEYSTORE_PASSWORD"
-            exit 1
+            if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+              echo "::error::仓库 Settings → Secrets and variables → Actions 里还没设置 RIHE_KEYSTORE_B64 和 RIHE_KEYSTORE_PASSWORD"
+              exit 1
+            fi
+            echo "::warning::没有签名密钥，这次只做试编译（调试签名，不发布）"
+            exit 0
           fi
           echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/rihe.p12"
           echo "RIHE_KEYSTORE_FILE=$RUNNER_TEMP/rihe.p12" >> "$GITHUB_ENV"
@@ -64,6 +71,7 @@ jobs:
           APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
           "$APKSIGNER" verify --print-certs rihe.apk | head -5
           rm -f "$RUNNER_TEMP/rihe.p12"
+          ls -la rihe.apk
 
       - uses: actions/upload-artifact@v4
         with:
